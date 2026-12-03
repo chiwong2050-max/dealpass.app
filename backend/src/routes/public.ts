@@ -13,6 +13,7 @@ import {
   renderCityPage,
   renderPostPage,
   renderMessagePage,
+  renderFaqPage,
   renderNotFoundPage,
 } from '../public/render';
 
@@ -160,6 +161,12 @@ const liveDealsWhere = (country: string, city: string) => {
   } as any;
 };
 
+// GET /faq - a real, indexable FAQ page with FAQPage structured data.
+// Served as plain HTML (never the SPA shell) so crawlers see the answers.
+router.get('/faq', (_req: Request, res: Response) => {
+  res.status(200).type('html').send(renderFaqPage(siteUrl));
+});
+
 // GET /deal/<id>-<slug> - public deal page (plain HTML, no JS bundle).
 router.get('/deal/:slugId', async (req: Request, res: Response) => {
   try {
@@ -188,6 +195,7 @@ router.get('/deal/:slugId', async (req: Request, res: Response) => {
         noindex: pageNoindex(expired),
       },
       saveUrl: `/offers/${offer.id}`,
+      phone: (offer.business as any)?.phone || null,
     });
 
     res.status(200).type('html').send(html);
@@ -222,6 +230,7 @@ router.get('/biz/:slug', async (req: Request, res: Response) => {
         image: business.coverImageUrl || business.logoUrl || null,
         noindex: pageNoindex(),
       },
+      phone: business.phone || null,
     });
 
     res.status(200).type('html').send(html);

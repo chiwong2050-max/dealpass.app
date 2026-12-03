@@ -4,6 +4,7 @@ import { NotFoundError, InternalServerError, BadRequestError, UnauthorizedError,
 import { generateQrCodeDataUrl } from '../utils/qrCode';
 import { v4 as uuidv4 } from 'uuid';
 import { moderateOfferContent } from '../utils/aiModerator';
+import { buildVocabulary, correctQuery } from '../utils/fuzzy';
 
 // Define status constants to avoid runtime enum issues
 const STATUS_ACTIVE = 'ACTIVE';
@@ -180,53 +181,93 @@ export const listOffers = async (req: Request, res: Response, next: NextFunction
   try {
     const { city, country, category, keyword, sort, day, page = 1, limit = 10, businessId } = req.query;
     const skip = (parseInt(page as string) - 1) * parseInt(limit as string);
-    const where: any = { status: STATUS_ACTIVE, validFrom: { lte: new Date() }, validTo: { gte: new Date() } };
+    const take = parseInt(limit as string);
+    const include = { business: { select: { id: true, tradingName: true, city: true, country: true, currency: true, logoUrl: true, avgStarRating: true } } };
 
-    // Filter by the visitor's selected country/city. The country is matched on the
-    // offer's own country and falls back to the business country for older rows.
-    if (country) {
-        where.OR = [
-            { country: { equals: country as string } },
-            { country: null, business: { country: { equals: country as string } } },
-        ];
-    }
-    if (city) {
-        where.business = { ...where.business, city: { equals: city as string } };
-    }
-    if (category) where.business = { ...where.business, categoryTags: { contains: category as string } };
-    if (keyword) {
-        where.AND = [
-            ...(where.AND || []),
-            { OR: [{ title: { contains: keyword as string } }, { business: { tradingName: { contains: keyword as string } } }] },
-        ];
-    }
-    if (businessId) {
-        where.businessId = businessId as string;
-    }
-    
-    if (day) {
-        where.AND = [
-            ...(where.AND || []),
-            {
-                OR: [
-                    { validDays: { contains: day as string } },
-                    { validDays: null },
-                    { validDays: "" }
-                ]
-            },
-        ];
-    }
+    // Build the filter set. Passing a keyword adds its own AND clause so a
+    // corrected (typo-tolerant) term can be re-run without touching the rest.
+    const buildWhere = (kw?: string) => {
+      const where: any = { status: STATUS_ACTIVE, validFrom: { lte: new Date() }, validTo: { gte: new Date() } };
+
+      // Filter by the visitor's selected country/city. The country is matched on the
+      // offer's own country and falls back to the business country for older rows.
+      if (country) {
+          where.OR = [
+              { country: { equals: country as string } },
+              { country: null, business: { country: { equals: country as string } } },
+          ];
+      }
+      if (city) {
+          where.business = { ...where.business, city: { equals: city as string } };
+      }
+      if (category) where.business = { ...where.business, categoryTags: { contains: category as string } };
+      if (kw) {
+          where.AND = [
+              ...(where.AND || []),
+              { OR: [{ title: { contains: kw } }, { business: { tradingName: { contains: kw } } }] },
+          ];
+      }
+      if (businessId) {
+          where.businessId = businessId as string;
+      }
+
+      if (day) {
+          where.AND = [
+              ...(where.AND || []),
+              {
+                  OR: [
+                      { validDays: { contains: day as string } },
+                      { validDays: null },
+                      { validDays: "" }
+                  ]
+              },
+          ];
+      }
+      return where;
+    };
 
     let orderBy: any = { createdAt: 'desc' };
     if (sort === 'popular') orderBy = { unlockCount: 'desc' };
     if (sort === 'ending_soon') orderBy = { validTo: 'asc' };
 
-    const offers = await prisma.offer.findMany({
-      where, include: { business: { select: { id: true, tradingName: true, city: true, country: true, currency: true, logoUrl: true, avgStarRating: true } } },
-      orderBy, skip, take: parseInt(limit as string)
+    const keywordTerm = typeof keyword === 'string' ? keyword.trim() : '';
+
+    let offers = await prisma.offer.findMany({ where: buildWhere(keywordTerm || undefined), include, orderBy, skip, take });
+    let total = await prisma.offer.count({ where: buildWhere(keywordTerm || undefined) });
+    let searchHint: { original: string; corrected: string; message: string } | null = null;
+
+    // Typo tolerance: when an exact keyword finds nothing, try a single-letter
+    // correction built only from words that already exist in live listings. We
+    // never invent results - if nothing matches, we still return the honest empty
+    // state, and exact matches above are never rewritten.
+    if (total === 0 && keywordTerm) {
+      const vocabularyRows = await prisma.offer.findMany({
+        where: buildWhere(),
+        select: { title: true, business: { select: { tradingName: true } } },
+        take: 500,
+      });
+      const vocabulary = buildVocabulary(
+        vocabularyRows.flatMap((row) => [row.title, row.business?.tradingName]),
+      );
+      const corrected = correctQuery(keywordTerm, vocabulary);
+
+      if (corrected && corrected.toLowerCase() !== keywordTerm.toLowerCase()) {
+        const correctedWhere = buildWhere(corrected);
+        const correctedOffers = await prisma.offer.findMany({ where: correctedWhere, include, orderBy, skip, take });
+        const correctedTotal = await prisma.offer.count({ where: correctedWhere });
+        if (correctedTotal > 0) {
+          offers = correctedOffers;
+          total = correctedTotal;
+          searchHint = { original: keywordTerm, corrected, message: `Showing results for "${corrected}"` };
+        }
+      }
+    }
+
+    res.status(200).json({
+      offers: offers.map(parseOfferJsonFields),
+      total, page, limit,
+      ...(searchHint ? { searchHint } : {}),
     });
-    const total = await prisma.offer.count({ where });
-    res.status(200).json({ offers: offers.map(parseOfferJsonFields), total, page, limit });
   } catch (error) { next(new InternalServerError('Failed to fetch offers.')); }
 };
 
@@ -264,7 +305,7 @@ export const getOfferDetails = async (req: Request, res: Response, next: NextFun
         business: {
           select: {
             id: true, tradingName: true, description: true, address: true, city: true, country: true,
-            currency: true, timezone: true,
+            currency: true, timezone: true, phone: true,
             logoUrl: true, coverImageUrl: true, avgStarRating: true, totalReviews: true, categoryTags: true, ownerUserId: true
           },
         },

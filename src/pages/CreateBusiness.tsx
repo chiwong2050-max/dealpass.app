@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import api from '@/services/api';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -7,16 +7,24 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Loader2, Store, MapPin, Globe, Phone, Mail, UserCheck, Clock, Navigation } from 'lucide-react';
 import { toast } from 'sonner';
 import { REGIONS } from '@/config/regions';
 import { useRegion } from '@/contexts/RegionContext';
+
+interface DuplicateHint {
+  id: string;
+  tradingName: string;
+  city?: string;
+}
 
 const CreateBusiness = () => {
   const navigate = useNavigate();
   const { region, city: regionCity, setCity } = useRegion();
   const [loading, setLoading] = useState(false);
   const [geoLoading, setGeoLoading] = useState(false);
+  const [duplicateHint, setDuplicateHint] = useState<DuplicateHint | null>(null);
   const [formData, setFormData] = useState({
     legalName: '',
     tradingName: '',
@@ -79,9 +87,17 @@ const CreateBusiness = () => {
     };
 
     try {
-      await api.post('/businesses', payload);
-      toast.success('Business registered successfully! Welcome to the club.');
-      navigate('/business/dashboard');
+      const response = await api.post('/businesses', payload);
+      const duplicate = response.data?.possibleDuplicate as DuplicateHint | undefined;
+      if (duplicate) {
+        // Advisory only: the listing is still created (pending review). We just
+        // let the owner know an existing page may already cover them.
+        setDuplicateHint(duplicate);
+        toast.success('Business registered. We noticed a possible match.');
+      } else {
+        toast.success('Business registered successfully! Welcome to the club.');
+        navigate('/business/dashboard');
+      }
     } catch (error: any) {
       console.error('Failed to create business:', error);
       const errorMessage = error.response?.data?.message || 'Failed to register business.';
@@ -329,6 +345,48 @@ const CreateBusiness = () => {
           </form>
         </CardContent>
       </Card>
+
+      {/* Advisory duplicate hint. The listing is already saved for review; this
+          only points the owner at a page that may already exist. */}
+      <Dialog open={!!duplicateHint} onOpenChange={(open) => { if (!open) setDuplicateHint(null); }}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>This may already be listed</DialogTitle>
+            <DialogDescription>
+              We found a listing with a similar name or phone number
+              {duplicateHint?.city ? ` in ${duplicateHint.city}` : ''}. If that page is yours, you can claim it
+              instead of keeping a duplicate. Nothing is published automatically.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3 py-2 text-sm">
+            <p className="rounded-lg border border-gray-200 dark:border-gray-700 p-3">
+              Existing listing: <strong>{duplicateHint?.tradingName}</strong>
+            </p>
+            <div className="flex flex-col sm:flex-row gap-2">
+              <Button asChild variant="outline" className="flex-1">
+                <Link to={`/biz/${duplicateHint?.id ?? ''}`} target="_blank" rel="noopener noreferrer">
+                  View existing page
+                </Link>
+              </Button>
+              <Button
+                className="flex-1"
+                onClick={() => {
+                  const id = duplicateHint?.id ?? '';
+                  setDuplicateHint(null);
+                  navigate(`/contact?topic=claim&business=${id}`);
+                }}
+              >
+                Claim this business
+              </Button>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="ghost" onClick={() => { setDuplicateHint(null); navigate('/business/dashboard'); }}>
+              This is a different business
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };

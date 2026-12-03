@@ -11,6 +11,8 @@ import InstallPWA from "./components/InstallPWA";
 import PushNotificationManager from "./components/PushNotificationManager";
 import BottomNav from "./components/BottomNav";
 import SiteHeader from "./components/SiteHeader";
+import TextSizeControl from "./components/TextSizeControl";
+import ServiceWorkerUpdater from "./components/ServiceWorkerUpdater";
 import { AuthProvider } from "./hooks/useAuth";
 import { RegionProvider } from "./contexts/RegionContext";
 
@@ -40,6 +42,8 @@ const StaffTools = lazy(() => import("./pages/StaffTools"));
 const Terms = lazy(() => import("./pages/Terms"));
 const Privacy = lazy(() => import("./pages/Privacy"));
 const Contact = lazy(() => import("./pages/Contact"));
+const Faq = lazy(() => import("./pages/Faq"));
+const ShareList = lazy(() => import("./pages/ShareList"));
 
 const queryClient = new QueryClient();
 
@@ -65,6 +69,8 @@ const AppContent = () => {
           <Route path="/terms" element={<Terms />} />
           <Route path="/privacy" element={<Privacy />} />
           <Route path="/contact" element={<Contact />} />
+          <Route path="/faq" element={<Faq />} />
+          <Route path="/my-list" element={<ShareList />} />
           <Route path="/agent-program" element={<AgentProgram />} />
           <Route path="/login" element={<Login />} />
           <Route path="/signup" element={<Signup />} />
@@ -101,6 +107,8 @@ const AppContent = () => {
       <AIConcierge />
       <InstallPWA />
       <PushNotificationManager />
+      <TextSizeControl />
+      <ServiceWorkerUpdater />
     </div>
   );
 }

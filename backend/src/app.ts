@@ -1,16 +1,18 @@
 import express, { Request, Response, NextFunction } from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
-import rateLimit, { ipKeyGenerator } from 'express-rate-limit';
+import rateLimit from 'express-rate-limit';
 import path from 'path';
 import fs from 'fs';
 import { config } from './config';
+import { clientIp } from './utils/clientIp';
 import authRoutes from './routes/auth';
 import offerRoutes from './routes/offers';
 import businessRoutes from './routes/businesses';
 import settingsRoutes from './routes/settings';
 import supportRoutes from './routes/support';
 import notificationRoutes from './routes/notifications';
+import reportRoutes from './routes/reports';
 import publicRoutes from './routes/public';
 import { ApiError } from './utils/errors';
 
@@ -41,22 +43,6 @@ app.use(
     },
   })
 );
-// Resolve the true visitor IP. Behind Cloudflare (and nginx) the edge sets
-// CF-Connecting-IP / X-Real-IP, so we key limits per visitor rather than per
-// proxy hop (otherwise one shared proxy IP would throttle everyone).
-const clientIp = (req: Request): string => {
-  const cf = req.headers['cf-connecting-ip'];
-  const real = req.headers['x-real-ip'];
-  const raw =
-    (Array.isArray(cf) ? cf[0] : cf) ||
-    (Array.isArray(real) ? real[0] : real) ||
-    req.ip ||
-    req.socket.remoteAddress ||
-    '';
-  // Normalize IPv6 to its subnet so limits cannot be bypassed by rotating addresses.
-  return raw ? ipKeyGenerator(raw) : 'unknown';
-};
-
 // API rate limiter. Only throttles API traffic: page loads, static assets and
 // the health check are skipped so normal visitors are never blocked.
 const apiLimiter = rateLimit({
@@ -128,7 +114,7 @@ app.get('/robots.txt', (req: Request, res: Response) => {
 });
 
 app.get('/sitemap.xml', (req: Request, res: Response) => {
-  const staticPaths = ['/', '/offers', '/about', '/terms', '/privacy', '/contact', '/agent-program', '/login', '/signup'];
+  const staticPaths = ['/', '/offers', '/about', '/terms', '/privacy', '/contact', '/agent-program', '/faq', '/llms.txt', '/login', '/signup'];
   const urls = staticPaths
     .map((p) => `  <url><loc>${siteUrl}${p}</loc></url>`)
     .join('\n');
@@ -139,12 +125,36 @@ app.get('/sitemap.xml', (req: Request, res: Response) => {
     );
 });
 
+// A short, machine-readable summary for AI assistants and crawlers. Served as
+// plain text (never the HTML app shell) and left open to crawlers.
+app.get('/llms.txt', (req: Request, res: Response) => {
+  res.type('text/plain').send(
+    [
+      '# DealPass',
+      '',
+      'DealPass is a discovery platform for local deals and discounts. It helps people find',
+      'offers from local restaurants, shops, family activities and services, and helps small',
+      'local businesses reach nearby customers.',
+      '',
+      'Deals are listed by the merchants themselves. DealPass does not sell the products or',
+      'services: any purchase, booking or redemption is made directly with the merchant.',
+      '',
+      `Website: ${siteUrl}`,
+      `Deals: ${siteUrl}/offers`,
+      `FAQ: ${siteUrl}/faq`,
+      `Post a deal (businesses): ${siteUrl}/post`,
+      '',
+    ].join('\n')
+  );
+});
+
 // API Routes
 app.use('/api/auth', authLimiter, authRoutes);
 app.use('/api/offers', offerRoutes);
 app.use('/api/businesses', businessRoutes); // Use business routes
 app.use('/api/settings', settingsRoutes); // Use settings routes
 app.use('/api/support', supportRoutes); // Use support routes
+app.use('/api/reports', reportRoutes); // Public "report a problem" submissions
 app.use('/api/notifications', notificationRoutes); // Use notification routes
 
 // Health check route
@@ -165,7 +175,19 @@ app.use('/api', (req: Request, res: Response, next: NextFunction) => {
 // The SITE_URL placeholder in index.html is replaced at runtime so canonical/OG
 // links stay in sync with the SITE_URL environment variable.
 if (serveFrontend) {
-  app.use(express.static(distPath, { index: false }));
+  app.use(
+    express.static(distPath, {
+      index: false,
+      // The service worker (and its registration helper) must always be
+      // revalidated, otherwise a new deploy can get stuck on an old version.
+      setHeaders: (res, filePath) => {
+        const base = path.basename(filePath);
+        if (base === 'sw.js' || base === 'registerSW.js' || base === 'manifest.webmanifest') {
+          res.setHeader('Cache-Control', 'no-cache');
+        }
+      },
+    })
+  );
 
   app.get('*', (req: Request, res: Response, next: NextFunction) => {
     fs.readFile(indexHtmlPath, 'utf8', (err, html) => {

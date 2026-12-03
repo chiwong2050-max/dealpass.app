@@ -2,6 +2,7 @@ import { Request, Response, NextFunction } from 'express';
 import prisma from '../prisma';
 import { NotFoundError, InternalServerError, BadRequestError, UnauthorizedError, ForbiddenError } from '../utils/errors';
 import { moderateBusinessProfile } from '../utils/aiModerator';
+import { findPossibleDuplicateBusiness } from '../utils/duplicates';
 
 export const createBusiness = async (req: Request, res: Response, next: NextFunction) => {
   const ownerUserId = (req as any).user?.id;
@@ -40,7 +41,12 @@ export const createBusiness = async (req: Request, res: Response, next: NextFunc
     }
 
     const moderation = await moderateBusinessProfile(tradingName, description, website);
-    
+
+    // Advisory duplicate check: a similar name in the same place, or the same
+    // phone number with a similar name. It never blocks or edits anything - it
+    // only lets the owner know an existing listing may already cover them.
+    const possibleDuplicate = await findPossibleDuplicateBusiness({ tradingName, city, phone });
+
     let businessStatus = 'PENDING_APPROVAL'; 
     
     if (moderation.status === 'ACTIVE') {
@@ -92,7 +98,8 @@ export const createBusiness = async (req: Request, res: Response, next: NextFunc
     res.status(201).json({
       message: msg,
       business: businessObj,
-      moderation
+      moderation,
+      ...(possibleDuplicate ? { possibleDuplicate } : {}),
     });
   } catch (error) {
     console.error('Create business error:', error);

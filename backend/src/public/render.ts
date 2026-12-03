@@ -27,6 +27,8 @@ export interface PageMeta {
   image?: string | null;
   /** When true, emit <meta name="robots" content="noindex">. */
   noindex: boolean;
+  /** Optional JSON-LD string, embedded on this page only (e.g. FAQPage). */
+  jsonLd?: string;
 }
 
 const BASE_CSS = `
@@ -73,6 +75,10 @@ const renderPage = (meta: PageMeta, body: string): string => {
 <meta name="twitter:card" content="summary" />`;
 
   const robots = meta.noindex ? '<meta name="robots" content="noindex" />' : '';
+  // Structured data is only emitted when a page explicitly provides it.
+  const jsonLd = meta.jsonLd
+    ? `\n<script type="application/ld+json">${meta.jsonLd}</script>`
+    : '';
 
   return `<!doctype html>
 <html lang="en">
@@ -87,7 +93,7 @@ ${robots}
 <meta property="og:title" content="${escapeHtml(meta.title)}" />
 <meta property="og:description" content="${escapeHtml(meta.description)}" />
 <meta property="og:type" content="website" />
-<meta property="og:url" content="${escapeHtml(meta.canonical)}" />${image}
+<meta property="og:url" content="${escapeHtml(meta.canonical)}" />${image}${jsonLd}
 <style>${BASE_CSS}</style>
 </head>
 <body>
@@ -98,6 +104,21 @@ ${body}
 <footer class="site">${SITE_NAME} - local deals worldwide.</footer>
 </body>
 </html>`;
+};
+
+/**
+ * A "Call" link, rendered only when the listing carries a real dialable number.
+ * When there is no usable number we render nothing (never a dead button).
+ */
+const renderCallLink = (phone?: string | null): string => {
+  const raw = String(phone || '').trim();
+  if (!raw) return '';
+  const match = raw.match(/\+?[0-9][0-9\s().-]{5,}/);
+  if (!match) return '';
+  const digits = match[0].replace(/[^0-9]/g, '');
+  if (digits.length < 7) return '';
+  const tel = match[0].replace(/[^+0-9]/g, '');
+  return `<a class="cta alt" href="tel:${escapeHtml(tel)}">Call</a>`;
 };
 
 export interface DealPageInput {
@@ -113,6 +134,8 @@ export interface DealPageInput {
   meta: PageMeta;
   /** SPA route that opens the offer with the pass-saving flow. */
   saveUrl: string;
+  /** Real business phone number, or null/undefined when there is none. */
+  phone?: string | null;
 }
 
 export const renderDealPage = (input: DealPageInput): string => {
@@ -142,6 +165,7 @@ ${hero}
   <p class="muted">${escapeHtml(input.expiryText)}</p>
   ${terms}
   <a class="cta" href="${escapeHtml(input.saveUrl)}">Save to my pass</a>
+  ${renderCallLink(input.phone)}
 </div>`;
 
   return renderPage(input.meta, body);
@@ -154,6 +178,8 @@ export interface BusinessPageInput {
   deals: Array<{ title: string; url: string; imageUrl: string | null }>;
   meta: PageMeta;
   postUrl: string;
+  /** Real business phone number, or null/undefined when there is none. */
+  phone?: string | null;
 }
 
 export const renderBusinessPage = (input: BusinessPageInput): string => {
@@ -173,6 +199,7 @@ export const renderBusinessPage = (input: BusinessPageInput): string => {
   <h1>${escapeHtml(input.businessName)}</h1>
   <p class="area">${escapeHtml(input.area)}</p>
   ${input.description ? `<p>${escapeHtml(input.description)}</p>` : ''}
+  ${renderCallLink(input.phone)}
 </div>
 <div class="card">
   <h2>Live deals</h2>
@@ -305,6 +332,80 @@ export const renderNotFoundPage = (): string => {
       description: 'The page you requested could not be found.',
       canonical: '/',
       noindex: true,
+    },
+    body
+  );
+};
+
+export interface FaqItem {
+  question: string;
+  answer: string;
+}
+
+/**
+ * The frequently asked questions. Kept family-safe and plain-spoken. The same
+ * list feeds the on-page answers and the FAQPage structured data.
+ */
+export const FAQ_ITEMS: FaqItem[] = [
+  {
+    question: 'How do deals work?',
+    answer:
+      'Pick your city or area, browse deals by category, then open a deal to see the details, dates and conditions. When you unlock a deal you get a coupon or QR code to show at the business when you pay.',
+  },
+  {
+    question: 'Do I buy the deal from DealPass?',
+    answer:
+      'No. DealPass is a discovery platform. Deals are listed by the merchants themselves, and any purchase, booking or redemption is made directly with the merchant. DealPass does not sell the products or services.',
+  },
+  {
+    question: 'How do I report a problem with a deal?',
+    answer:
+      'Open the deal and tap "Report a problem". Choose a reason such as the deal has ended, the price or details look wrong, or it is a duplicate, and add an optional note. We review every report by hand and nothing changes until we have checked it.',
+  },
+  {
+    question: 'Can I save deals for later?',
+    answer:
+      'Yes. Tap "Save" on any deal to keep it in My list. Your saved deals are kept on your own device only, so no account is needed, and you can share the list or remove items at any time.',
+  },
+  {
+    question: 'How can I support DealPass?',
+    answer:
+      'You can support DealPass by sharing deals with friends and family, telling a local business about us, or buying us a coffee from the link in the footer. Thank you for helping local businesses.',
+  },
+];
+
+export const renderFaqPage = (siteUrl = ''): string => {
+  const items = FAQ_ITEMS.map(
+    (item) => `<h2>${escapeHtml(item.question)}</h2>
+  <p>${escapeHtml(item.answer)}</p>`
+  ).join('\n  ');
+
+  const body = `
+<div class="card">
+  <h1>Frequently asked questions</h1>
+  <p class="muted">How DealPass works, how to report a problem, and how to save deals.</p>
+  ${items}
+  <a class="cta" href="/offers">Browse deals</a>
+</div>`;
+
+  const jsonLd = JSON.stringify({
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: FAQ_ITEMS.map((item) => ({
+      '@type': 'Question',
+      name: item.question,
+      acceptedAnswer: { '@type': 'Answer', text: item.answer },
+    })),
+  });
+
+  return renderPage(
+    {
+      title: `Frequently asked questions - ${SITE_NAME}`,
+      description:
+        'Answers about how DealPass deals work, reporting a problem, saving deals, and supporting local businesses.',
+      canonical: `${siteUrl.replace(/\/+$/, '')}/faq`,
+      noindex: false,
+      jsonLd,
     },
     body
   );

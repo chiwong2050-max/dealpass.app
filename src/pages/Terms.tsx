@@ -22,6 +22,10 @@ const Terms = () => {
             </CardHeader>
             <CardContent className="space-y-6 pt-6 text-gray-700 dark:text-gray-300">
                 
+                <p className="rounded-lg bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 p-3 text-sm">
+                    Deals are listed by merchants and used at your own risk.
+                </p>
+
                 <section>
                     <h2 className="text-xl font-bold text-gray-900 dark:text-white mb-2">1. General Disclaimer</h2>
                     <p>

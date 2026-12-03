@@ -24,6 +24,7 @@ const OffersPage = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [activeCategory, setActiveCategory] = useState<string>('All');
+  const [searchHint, setSearchHint] = useState<{ original: string; corrected: string; message: string } | null>(null);
   
   // Search States
   const [searchTerm, setSearchTerm] = useState('');
@@ -84,6 +85,7 @@ const OffersPage = () => {
 
       const response = await api.get(url);
       setOffers(response.data.offers);
+      setSearchHint(response.data.searchHint || null);
     } catch (err: any) {
       console.error('Failed to fetch offers:', err);
       if (err.response?.status !== 404) {
@@ -257,7 +259,20 @@ const OffersPage = () => {
               </Label>
           </div>
       </div>
-      
+
+      {!loading && searchHint && offers.length > 0 && (
+        <div className="mb-4 text-sm text-gray-500 dark:text-gray-400">
+          {searchHint.message}{' '}
+          <button
+            type="button"
+            className="underline hover:text-gray-700 dark:hover:text-gray-200"
+            onClick={() => { setSearchTerm(searchHint.original); }}
+          >
+            Search instead for &ldquo;{searchHint.original}&rdquo;
+          </button>
+        </div>
+      )}
+
       {loading ? (
         <div className="flex items-center justify-center h-64">
           <Loader2 className="h-8 w-8 animate-spin text-primary" />

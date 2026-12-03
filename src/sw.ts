@@ -1,7 +1,7 @@
 /// <reference lib="webworker" />
 import { cleanupOutdatedCaches, precacheAndRoute } from 'workbox-precaching';
 import { clientsClaim } from 'workbox-core';
-import { registerRoute, NavigationRoute } from 'workbox-routing';
+import { registerRoute } from 'workbox-routing';
 import { CacheFirst, StaleWhileRevalidate, NetworkFirst, NetworkOnly } from 'workbox-strategies';
 import { ExpirationPlugin } from 'workbox-expiration';
 import { CacheableResponsePlugin } from 'workbox-cacheable-response';
@@ -19,34 +19,50 @@ if (manifest && Array.isArray(manifest)) {
     precacheAndRoute(manifest);
 }
 
-// 2. Navigation Fallback (SPA Support)
-// This ensures that refreshing a page like /offers/123 while offline
-// serves index.html (the app shell) instead of a 404.
-// We wrap this in a try-catch because createHandlerBoundToURL throws if /index.html is not in the precache
-// (which is common in dev mode).
+// 2. Navigation: network-first HTML (SPA support)
+// A new deploy must not stay stuck behind a cached shell, so we always try the
+// network first. When the visitor is offline we fall back to the precached app
+// shell so refreshing a route like /offers/123 still renders the app.
+const htmlStrategy = new NetworkFirst({
+    cacheName: 'html-cache',
+    networkTimeoutSeconds: 3,
+    plugins: [
+        new ExpirationPlugin({ maxEntries: 10 }),
+    ],
+});
+
 try {
-    const handler = createHandlerBoundToURL('/index.html');
-    const navigationRoute = new NavigationRoute(handler, {
-      allowlist: [
-        // Allow all routes except API calls and file extensions
-        new RegExp('^/(?!api|[^/]+\\.[^/]+$)'), 
-      ],
-    });
-    registerRoute(navigationRoute);
-} catch (error) {
-    console.log('Workbox: Navigation fallback to index.html skipped (likely dev mode). Using NetworkFirst.');
-    
-    // In dev mode, or if index.html isn't precached, fallback to NetworkFirst for navigation
+    const shell = createHandlerBoundToURL('/index.html');
     registerRoute(
         ({ request }) => request.mode === 'navigate',
-        new NetworkFirst({
-            cacheName: 'dev-nav-cache',
-            plugins: [
-                new ExpirationPlugin({ maxEntries: 5 }),
-            ]
-        })
+        async (params) => {
+            try {
+                return await htmlStrategy.handle(params);
+            } catch (error) {
+                return shell(params);
+            }
+        },
     );
+} catch (error) {
+    console.log('Workbox: precached app shell unavailable (likely dev mode). Using NetworkFirst only.');
+    registerRoute(({ request }) => request.mode === 'navigate', htmlStrategy);
 }
+
+// 2b. Network-first for the app's own JS/CSS so a new deploy is picked up.
+// Anything already handled by the revisioned precache stays fast; this covers
+// same-origin scripts and styles that are not precached.
+registerRoute(
+    ({ url, request }) =>
+        url.origin === self.location.origin &&
+        (request.destination === 'script' || request.destination === 'style'),
+    new NetworkFirst({
+        cacheName: 'assets-network-cache',
+        networkTimeoutSeconds: 3,
+        plugins: [
+            new ExpirationPlugin({ maxEntries: 60, maxAgeSeconds: 7 * 24 * 60 * 60 }),
+        ],
+    }),
+);
 
 // 3. Cache Images (User avatars, Deal photos) - CacheFirst
 // Serve from cache immediately, only go to network if missing.

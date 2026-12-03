@@ -156,6 +156,19 @@ model CreditTransaction {
   createdAt      DateTime @default(now())
 }
 
+// A visitor's "Report a problem" about a public deal. Stored for admin review
+// only: nothing here changes or unpublishes the deal automatically.
+model DealReport {
+  id         String   @id @default(uuid())
+  offerId    String
+  businessId String?
+  reason     String // ended | wrong_details | duplicate | other
+  note       String?
+  ip         String?
+  status     String   @default("PENDING")
+  createdAt  DateTime @default(now())
+}
+
 model PlatformConfig {
   key         String  @id
   value       String

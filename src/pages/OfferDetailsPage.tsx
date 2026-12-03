@@ -15,6 +15,8 @@ import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { extractIdFromSlug } from '@/utils/slugs';
 import CreditExplainer from '@/components/CreditExplainer';
+import SaveDealButton from '@/components/SaveDealButton';
+import ReportProblemPanel from '@/components/ReportProblemPanel';
 import { useRegion } from '@/contexts/RegionContext';
 
 const OfferDetailsPage = () => {
@@ -160,6 +162,18 @@ const OfferDetailsPage = () => {
   const isUserPremium = user?.userTier === 'PREMIUM';
   const canUnlock = !offer.isPremium || isUserPremium;
   const hasEnoughCredits = user && user.creditBalance >= offer.creditCost;
+
+  // Only show a Call button when the business has a real, usable phone number.
+  // If there is no number we show nothing - never a dead button.
+  const callablePhone = (() => {
+    const raw = String(offer.business?.phone || '').trim();
+    if (!raw) return null;
+    const match = raw.match(/\+?[0-9][0-9\s().-]{5,}/);
+    if (!match) return null;
+    const digits = match[0].replace(/[^0-9]/g, '');
+    if (digits.length < 7) return null;
+    return match[0].replace(/[^+0-9]/g, '');
+  })();
   
   // Calculate availability states
   const isTotalSoldOut = offer.totalLimit !== null && offer.totalLimit !== undefined && offer.unlockCount >= offer.totalLimit;
@@ -253,6 +267,24 @@ const OfferDetailsPage = () => {
           </div>
         </CardHeader>
         <CardContent className="p-6 space-y-6">
+          <div className="flex flex-wrap items-center gap-2">
+            <SaveDealButton
+              deal={{
+                id: offer.id,
+                title: offer.title,
+                url: `${window.location.origin}/offers/${offer.id}`,
+                imageUrl: offer.imageUrl || undefined,
+              }}
+            />
+            {callablePhone && (
+              <Button asChild variant="outline">
+                <a href={`tel:${callablePhone}`}>
+                  <Phone className="mr-2 h-4 w-4" /> Call
+                </a>
+              </Button>
+            )}
+          </div>
+
           
           {/* USER HISTORY BANNER */}
           {userHistory && userHistory.visitCount > 0 && (
@@ -435,7 +467,11 @@ const OfferDetailsPage = () => {
               </div>
             )}
           </div>
-          
+
+          <div className="flex justify-center pt-2">
+            <ReportProblemPanel offerId={offer.id} />
+          </div>
+
         </CardContent>
       </Card>
 

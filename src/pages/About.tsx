@@ -97,6 +97,13 @@ const About = () => {
                     <Button size="lg" variant="outline">Create Account</Button>
                 </Link>
             </div>
+            <p className="mt-6 text-sm text-gray-500 dark:text-gray-400">
+                Deals are listed by merchants and used at your own risk – please read our{' '}
+                <Link to="/terms" className="underline hover:text-primary">
+                    Terms
+                </Link>
+                .
+            </p>
         </div>
       </div>
     </div>

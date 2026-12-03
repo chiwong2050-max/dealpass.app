@@ -118,7 +118,14 @@ const Footer = () => {
       </div>
       
       <div className="max-w-6xl mx-auto mt-12 pt-8 border-t border-gray-200 dark:border-gray-800 text-center text-xs text-gray-400">
-        <p>&copy; {new Date().getFullYear()} DealPass. All rights reserved.</p>
+        <p>
+          Deals are listed by merchants and used at your own risk. See the{' '}
+          <Link to="/terms" className="underline hover:text-primary">
+            Terms
+          </Link>
+          .
+        </p>
+        <p className="mt-2">&copy; {new Date().getFullYear()} DealPass. All rights reserved.</p>
         <p className="mt-2 text-gray-300 dark:text-gray-600">v{__APP_VERSION__}</p>
       </div>
     </footer>
