@@ -5,6 +5,8 @@ import rateLimit from 'express-rate-limit';
 import path from 'path';
 import fs from 'fs';
 import { config } from './config';
+import prisma from './prisma';
+import { renderNotFoundPage } from './public/render';
 import { clientIp } from './utils/clientIp';
 import authRoutes from './routes/auth';
 import offerRoutes from './routes/offers';
@@ -28,6 +30,59 @@ const indexHtmlPath = path.join(distPath, 'index.html');
 const serveFrontend = fs.existsSync(indexHtmlPath);
 
 const siteUrl = config.siteUrl.replace(/\/+$/, '');
+
+/**
+ * Cache-Control for a static file served from the frontend build.
+ * - Hashed assets under /assets/ never change, so they are cached for a year.
+ * - index.html, the service worker and its registration helper must always be
+ *   revalidated so a new deploy is picked up (this keeps the PWA update flow).
+ * - Anything else keeps the server default.
+ */
+export const assetCacheControl = (filePath: string): string | null => {
+  if (/[\\/]assets[\\/]/.test(filePath)) return 'public, max-age=31536000, immutable';
+  const base = path.basename(filePath);
+  if (
+    base === 'index.html' ||
+    base === 'sw.js' ||
+    base === 'registerSW.js' ||
+    base === 'manifest.webmanifest'
+  ) {
+    return 'no-cache';
+  }
+  return null;
+};
+
+// Client-only SPA routes. These boot React; every other path that is not a
+// server-rendered page returns a real 404 (no fake "found" pages).
+const SPA_EXACT_ROUTES = new Set<string>([
+  '/login',
+  '/signup',
+  '/profile',
+  '/my-coupons',
+  '/my-list',
+  '/scan',
+  '/create-business',
+  '/create-offer',
+  '/business/dashboard',
+  '/business/subscription',
+  '/user/subscription',
+  '/buy-credits',
+  '/earn-credits',
+  '/admin/dashboard',
+  '/agent-program',
+  '/partner-resources',
+  '/staff-tools',
+]);
+const SPA_PREFIX_ROUTES = ['/deal/', '/offers/', '/biz/', '/deals/'];
+const isSpaRoute = (pathname: string): boolean =>
+  SPA_EXACT_ROUTES.has(pathname) || SPA_PREFIX_ROUTES.some((prefix) => pathname.startsWith(prefix));
+
+/** Live, approved and unexpired offers. Mirrors the public API's active filter. */
+const liveOfferWhere = () => ({
+  status: 'ACTIVE',
+  validFrom: { lte: new Date() },
+  validTo: { gte: new Date() },
+});
 
 // Security Middleware
 // Allow images from https URLs (business logos / deal images) and inline data URIs.
@@ -113,21 +168,51 @@ app.get('/robots.txt', (req: Request, res: Response) => {
   );
 });
 
-app.get('/sitemap.xml', (req: Request, res: Response) => {
-  const staticPaths = ['/', '/offers', '/about', '/terms', '/privacy', '/contact', '/agent-program', '/faq', '/llms.txt', '/login', '/signup'];
+app.get('/sitemap.xml', async (req: Request, res: Response) => {
+  const staticPaths = ['/', '/offers', '/post', '/about', '/terms', '/privacy', '/contact', '/agent-program', '/faq', '/llms.txt', '/login', '/signup'];
   const urls = staticPaths
     .map((p) => `  <url><loc>${siteUrl}${p}</loc></url>`)
     .join('\n');
+
+  // Every live offer gets its own page, with a real lastmod taken from the row.
+  let offerUrls = '';
+  try {
+    const offers = await prisma.offer.findMany({
+      where: liveOfferWhere(),
+      select: { id: true, updatedAt: true },
+      orderBy: { updatedAt: 'desc' },
+      take: 5000,
+    });
+    offerUrls = offers
+      .map(
+        (o) =>
+          `  <url><loc>${siteUrl}/offers/${o.id}</loc><lastmod>${o.updatedAt.toISOString()}</lastmod></url>`
+      )
+      .join('\n');
+  } catch {
+    // A database hiccup must not break the sitemap; the static pages still serve.
+  }
+
   res
     .type('application/xml')
     .send(
-      `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>\n`
+      `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}${
+        offerUrls ? `\n${offerUrls}` : ''
+      }\n</urlset>\n`
     );
 });
 
 // A short, machine-readable summary for AI assistants and crawlers. Served as
 // plain text (never the HTML app shell) and left open to crawlers.
-app.get('/llms.txt', (req: Request, res: Response) => {
+app.get('/llms.txt', async (req: Request, res: Response) => {
+  // The live offer count is only ever printed when it is real (never invented).
+  let liveCount = 0;
+  try {
+    liveCount = await prisma.offer.count({ where: liveOfferWhere() });
+  } catch {
+    liveCount = 0;
+  }
+
   res.type('text/plain').send(
     [
       '# DealPass',
@@ -139,6 +224,7 @@ app.get('/llms.txt', (req: Request, res: Response) => {
       'Deals are listed by the merchants themselves. DealPass does not sell the products or',
       'services: any purchase, booking or redemption is made directly with the merchant.',
       '',
+      ...(liveCount > 0 ? [`Live deals: ${liveCount}`, ''] : []),
       `Website: ${siteUrl}`,
       `Deals: ${siteUrl}/offers`,
       `FAQ: ${siteUrl}/faq`,
@@ -171,36 +257,42 @@ app.use('/api', (req: Request, res: Response, next: NextFunction) => {
   next(new ApiError(404, `Not Found - ${req.originalUrl}`));
 });
 
-// In production, serve the built frontend and fall back to index.html for SPA routes.
-// The SITE_URL placeholder in index.html is replaced at runtime so canonical/OG
-// links stay in sync with the SITE_URL environment variable.
+// In production, serve the built frontend. Server-rendered public pages are
+// handled above (before this fallback), so only known client routes reach the
+// app shell. Every other path returns a real 404 page instead of a soft-200
+// shell, which is what Google was treating as a "found" page.
 if (serveFrontend) {
   app.use(
     express.static(distPath, {
       index: false,
-      // The service worker (and its registration helper) must always be
-      // revalidated, otherwise a new deploy can get stuck on an old version.
+      // Hashed assets are cached for a year; index.html and the service worker
+      // must always be revalidated so a new deploy is picked up.
       setHeaders: (res, filePath) => {
-        const base = path.basename(filePath);
-        if (base === 'sw.js' || base === 'registerSW.js' || base === 'manifest.webmanifest') {
-          res.setHeader('Cache-Control', 'no-cache');
-        }
+        const cacheControl = assetCacheControl(filePath);
+        if (cacheControl) res.setHeader('Cache-Control', cacheControl);
       },
     })
   );
-
-  app.get('*', (req: Request, res: Response, next: NextFunction) => {
-    fs.readFile(indexHtmlPath, 'utf8', (err, html) => {
-      if (err) return next(err);
-      const withSiteUrl = html.replace(/__SITE_URL__/g, siteUrl);
-      res.type('html').send(withSiteUrl);
-    });
-  });
 }
 
-// Catch-all for undefined routes (when no frontend build is present)
-app.use((req: Request, res: Response, next: NextFunction) => {
-  next(new ApiError(404, `Not Found - ${req.originalUrl}`));
+app.get('*', (req: Request, res: Response, next: NextFunction) => {
+  // Known client routes get the app shell so React can boot.
+  if (serveFrontend && isSpaRoute(req.path)) {
+    return fs.readFile(indexHtmlPath, 'utf8', (err, html) => {
+      if (err) return next(err);
+      res.set('Cache-Control', 'no-cache');
+      res.type('html').send(html.replace(/__SITE_URL__/g, siteUrl));
+    });
+  }
+  // Any unknown path is a real 404: a friendly page, noindex and no app shell.
+  res.set('Cache-Control', 'no-cache');
+  res.status(404).type('html').send(renderNotFoundPage());
+});
+
+// Catch-all for any remaining method/path (non-API): a real 404 page.
+app.use((req: Request, res: Response) => {
+  res.set('Cache-Control', 'no-cache');
+  res.status(404).type('html').send(renderNotFoundPage());
 });
 
 // Global error handler

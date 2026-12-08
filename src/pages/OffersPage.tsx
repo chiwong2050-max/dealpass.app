@@ -18,7 +18,7 @@ const OffersPage = () => {
   const { user } = useAuth();
   const { countryCode, city } = useRegion();
   const [searchParams] = useSearchParams();
-  const initialCity = searchParams.get('city') || '';
+  const initialCity = searchParams.get('location') || searchParams.get('city') || '';
   
   const [offers, setOffers] = useState<Offer[]>([]);
   const [loading, setLoading] = useState(true);
@@ -179,8 +179,8 @@ const OffersPage = () => {
     <div className="container mx-auto p-4 min-h-screen bg-gray-50 dark:bg-gray-900">
       <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center mb-6 gap-4">
         <div>
-            <h1 className="text-3xl font-bold text-gray-900 dark:text-white">Explore Deals</h1>
-            <p className="text-sm text-gray-500">Discover local secrets in your city.</p>
+            <h1 className="text-3xl font-bold text-gray-900 dark:text-white">Local deals near you</h1>
+            <p className="text-sm text-gray-500">Type a suburb or postcode and pick from the list.</p>
         </div>
         
         <form onSubmit={handleSearch} className="flex flex-col sm:flex-row w-full lg:w-auto gap-2 items-center">
@@ -284,8 +284,8 @@ const OffersPage = () => {
          </div>
       ) : offers.length === 0 ? (
         <div className="text-center py-20 max-w-lg mx-auto">
-          <p className="text-2xl font-bold text-gray-900 dark:text-white mb-2">No deals here yet.</p>
-          <p className="text-lg text-gray-500 mb-6">Own a local business? List your first deal free</p>
+          <p className="text-2xl font-bold text-gray-900 dark:text-white mb-2">No deals in your area yet.</p>
+          <p className="text-lg text-gray-500 mb-6">Are you a local business? Post your first deal free.</p>
           <div className="flex flex-col sm:flex-row gap-3 justify-center">
             <Button asChild size="lg" className="h-14 px-8 text-lg font-bold">
               <Link to="/create-business">List your business free</Link>

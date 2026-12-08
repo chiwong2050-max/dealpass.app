@@ -14,12 +14,12 @@ const Index = () => {
           
           {/* 2. MAIN HERO ACTION */}
           <div className="text-center pt-8 space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-700">
-              <h1 className="text-5xl md:text-6xl font-extrabold text-gray-900 dark:text-white leading-tight tracking-tight">
-                  Save on <br/>
-                  <span className="text-transparent bg-clip-text bg-gradient-to-r from-blue-600 to-purple-600">Food & Fun.</span>
+              <h1 className="text-4xl md:text-5xl font-extrabold text-gray-900 dark:text-white leading-tight tracking-tight">
+                  Local deals from businesses near you
               </h1>
-              <p className="text-xl text-gray-500 max-w-md mx-auto leading-relaxed">
-                  Unlock 2-for-1 meals and 50% off local activities near you. Join the club.
+              <p className="text-xl text-gray-500 max-w-xl mx-auto leading-relaxed">
+                  DealPass shows offers posted by local businesses near you. Shoppers save a deal and redeem it on their phone.
+                  DealPass does not sell anything - you pay the business directly.
               </p>
               
               <Link to="/offers">

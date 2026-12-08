@@ -3,7 +3,8 @@
 import '../test/setup';
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import request from 'supertest';
-import app from '../app';
+import app, { assetCacheControl } from '../app';
+import { renderHomePage } from '../public/render';
 import prisma from '../prisma';
 
 // Acceptance tests for the server-rendered public pages and the posting flow.
@@ -22,6 +23,7 @@ const suffix = Math.random().toString(36).slice(2, 10);
 
 let ownerId = '';
 let businessId = '';
+let approvedOfferId = '';
 const approvedSlug = `two-for-one-coffee-${suffix}`;
 const expiredSlug = `expired-coffee-${suffix}`;
 const pendingSlug = `pending-coffee-${suffix}`;
@@ -67,7 +69,7 @@ beforeAll(async () => {
   });
   businessId = business.id;
 
-  await prisma.offer.create({
+  const approved = await prisma.offer.create({
     data: {
       ...offerBase,
       businessId: business.id,
@@ -81,6 +83,7 @@ beforeAll(async () => {
       eligibilityDetails: JSON.stringify(['One per customer', 'Weekdays only']),
     },
   });
+  approvedOfferId = approved.id;
 
   // Expired but still ACTIVE (we keep expired deals, we just show them as expired).
   await prisma.offer.create({
@@ -262,5 +265,150 @@ describe('GET /biz/:slug', () => {
     // The business name is HTML-escaped in the rendered output.
     expect(res.text).toContain('Joe&#39;s Cafe');
     expect(res.text).toContain(approvedTitle);
+  });
+});
+
+describe('server-rendered public pages', () => {
+  it('home has a real h1 and the plain description in the raw HTML', async () => {
+    const res = await request(app).get('/');
+
+    expect(res.status).toBe(200);
+    expect(res.headers['content-type']).toMatch(/text\/html/);
+    expect(res.text).toContain('<h1>Local deals from businesses near you</h1>');
+    expect(res.text).toContain('DealPass does not sell anything');
+    // Exactly one h1 on the page.
+    expect(res.text.match(/<h1>/g)?.length).toBe(1);
+  });
+
+  it('/offers has one h1 and a location box that does not rely on the device', async () => {
+    const res = await request(app).get('/offers');
+
+    expect(res.status).toBe(200);
+    expect(res.text).toContain('<h1>Local deals near you</h1>');
+    expect(res.text).toContain('name="location"');
+    expect(res.text).toContain('Type your suburb or postcode');
+    expect(res.text.match(/<h1>/g)?.length).toBe(1);
+  });
+
+  it('server-renders the about page with its heading', async () => {
+    const res = await request(app).get('/about');
+
+    expect(res.status).toBe(200);
+    expect(res.text).toContain('<h1>What is DealPass?</h1>');
+  });
+
+  it('emits exactly one title, description and canonical per page', async () => {
+    const res = await request(app).get('/about');
+
+    expect(res.text.match(/<title>/gi)?.length).toBe(1);
+    expect(res.text.match(/name="description"/gi)?.length).toBe(1);
+    expect(res.text.match(/rel="canonical"/gi)?.length).toBe(1);
+  });
+
+  it('shows an h1 and the honest empty state on the home page when there are no offers', () => {
+    // The shared test DB always has a live offer, so this covers the "no deals
+    // yet" case by rendering the home page with an empty offer list.
+    const html = renderHomePage({
+      meta: {
+        title: 'DealPass - local deals from businesses near you',
+        description: 'Local deals from businesses near you.',
+        canonical: 'https://dealpass.test/',
+        noindex: true,
+      },
+      offers: [],
+    });
+
+    expect(html).toContain('<h1>Local deals from businesses near you</h1>');
+    expect(html).toContain('No deals in your area yet.');
+    expect(html).toContain('Post your first deal free.');
+  });
+});
+
+describe('real 404s', () => {
+  it('returns 404 with noindex and no app shell for an unknown path', async () => {
+    const res = await request(app).get('/zzz-nope-123');
+
+    expect(res.status).toBe(404);
+    expect(res.text).toContain('<h1>Page not found</h1>');
+    expect(res.text).toContain(NOINDEX);
+    // A real page, not the SPA shell.
+    expect(res.text).not.toContain('id="root"');
+    expect(res.text).toContain('href="/offers"');
+    expect(res.text).toContain('href="/post"');
+  });
+});
+
+describe('GET /offers/:id', () => {
+  it('renders a real offer page with Offer structured data and a save action', async () => {
+    const res = await request(app).get(`/offers/${approvedOfferId}`);
+
+    expect(res.status).toBe(200);
+    expect(res.text).toContain(`<h1>${approvedTitle}</h1>`);
+    expect(res.text).toContain('"@type":"Offer"');
+    expect(res.text).toContain('Save to my pass');
+    expect(res.text).toContain('Report a problem');
+  });
+
+  it('keeps an expired offer online but marked as ended and noindex', async () => {
+    const res = await request(app).get(`/offers/${expiredSlug}`);
+
+    expect(res.status).toBe(200);
+    expect(res.text).toContain('This deal has ended');
+    expect(res.text).toContain(NOINDEX);
+  });
+
+  it('404s an offer that is still pending moderation', async () => {
+    const res = await request(app).get(`/offers/${pendingSlug}`);
+    expect(res.status).toBe(404);
+  });
+});
+
+describe('sitemap', () => {
+  it('lists every live offer page with a real lastmod', async () => {
+    const res = await request(app).get('/sitemap.xml');
+
+    expect(res.status).toBe(200);
+    expect(res.text).toContain(`https://dealpass.test/offers/${approvedOfferId}`);
+    expect(res.text).toContain('<lastmod>');
+    expect(res.text).toContain('https://dealpass.test/post');
+  });
+});
+
+describe('caching', () => {
+  it('caches hashed assets for a year and keeps HTML no-cache', () => {
+    expect(assetCacheControl('/srv/app/dist/assets/index-V8pldxuJ.js')).toBe(
+      'public, max-age=31536000, immutable'
+    );
+    expect(assetCacheControl('/srv/app/dist/assets/index-CBWJkog-.css')).toBe(
+      'public, max-age=31536000, immutable'
+    );
+    expect(assetCacheControl('/srv/app/dist/index.html')).toBe('no-cache');
+    expect(assetCacheControl('/srv/app/dist/sw.js')).toBe('no-cache');
+    expect(assetCacheControl('/srv/app/dist/registerSW.js')).toBe('no-cache');
+    expect(assetCacheControl('/srv/app/dist/logo.png')).toBeNull();
+  });
+
+  it('serves server-rendered HTML with no-cache', async () => {
+    const res = await request(app).get('/');
+    expect(res.headers['cache-control']).toContain('no-cache');
+  });
+});
+
+describe('GET /post prefilled from support links (pf_ keys)', () => {
+  it('fills the fields from the pf_ keys and escapes them', async () => {
+    const res = await request(app).get('/post').query({
+      pf_name: '<script>alert(1)</script>',
+      pf_email: 'owner@example.com',
+      pf_city: 'Bendigo',
+      pf_web: 'https://example.com',
+      pf_phone: '0400 000 000',
+    });
+
+    expect(res.status).toBe(200);
+    expect(res.text).toContain('&lt;script&gt;');
+    expect(res.text).not.toContain('<script>alert(1)');
+    expect(res.text).toContain('value="owner@example.com"');
+    expect(res.text).toContain('value="Bendigo"');
+    expect(res.text).toContain('value="https://example.com"');
   });
 });

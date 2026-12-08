@@ -1,5 +1,7 @@
 import { Router, Request, Response } from 'express';
 import { randomBytes } from 'crypto';
+import path from 'path';
+import fs from 'fs';
 import QRCode from 'qrcode';
 import prisma from '../prisma';
 import { config } from '../config';
@@ -15,11 +17,38 @@ import {
   renderMessagePage,
   renderFaqPage,
   renderNotFoundPage,
+  renderHomePage,
+  renderOffersPage,
+  renderOfferDetailPage,
+  renderTextPage,
 } from '../public/render';
+import type { TextPageInput } from '../public/render';
 
 const router = Router();
 
 const siteUrl = config.siteUrl.replace(/\/+$/, '');
+
+// The built SPA shell (dist/index.html). When present we drop the real page
+// body inside #root so the visitor sees content before React boots, then React
+// takes over without a visible jump. In dev/tests the shell is absent and the
+// same pages are served as standalone plain HTML.
+const DIST_INDEX = path.resolve(__dirname, '../../../dist/index.html');
+let shellCache: string | null | undefined;
+const loadShell = (): string | null => {
+  if (shellCache !== undefined) return shellCache;
+  try {
+    shellCache = fs.readFileSync(DIST_INDEX, 'utf8').replace(/__SITE_URL__/g, siteUrl);
+  } catch {
+    shellCache = null;
+  }
+  return shellCache;
+};
+
+/** Send server-rendered HTML with an explicit no-cache directive. */
+const sendHtml = (res: Response, html: string, status = 200) => {
+  res.set('Cache-Control', 'no-cache');
+  res.status(status).type('html').send(html);
+};
 
 // Countries offered in the posting form. Kept in sync with the frontend region list.
 const POST_COUNTRIES = [
@@ -45,7 +74,10 @@ const extractUuid = (value: string): string | null => {
 /** Whether the passed page may be indexed. Off until PUBLIC_PAGES_INDEXING=true. */
 const pageNoindex = (forceNoindex = false): boolean => forceNoindex || !config.publicPagesIndexing;
 
-const sendNotFound = (res: Response) => res.status(404).type('html').send(renderNotFoundPage());
+const sendNotFound = (res: Response) => {
+  res.set('Cache-Control', 'no-cache');
+  return res.status(404).type('html').send(renderNotFoundPage());
+};
 
 const parseJson = (value: unknown): any => {
   if (typeof value !== 'string') return null;
@@ -161,10 +193,371 @@ const liveDealsWhere = (country: string, city: string) => {
   } as any;
 };
 
+/** Live, approved and unexpired offers (the same filter the deals API uses). */
+const liveWhere = () => ({
+  status: 'ACTIVE',
+  validFrom: { lte: new Date() },
+  validTo: { gte: new Date() },
+});
+
+const OG_IMAGE = `${siteUrl}/pwa-512x512.png`;
+
+/** Map a raw offer row to the link shape the public pages render. */
+const offerLink = (offer: any) => ({
+  title: offer.title,
+  businessName: offer.business?.tradingName || 'Local business',
+  area: areaOf(offer),
+  url: `/offers/${offer.id}`,
+});
+
+const offersQuery = {
+  include: { business: { select: { tradingName: true } } },
+  orderBy: { createdAt: 'desc' as const },
+};
+
+// GET / - the home page: a real h1, plain description, how-it-works for both
+// shoppers and businesses, the newest live deals (or the honest empty state),
+// and WebSite + Organization structured data.
+router.get('/', async (_req: Request, res: Response) => {
+  const meta = {
+    title: 'DealPass - local deals from businesses near you',
+    description:
+      'DealPass shows offers posted by local businesses near you. Shoppers save a deal and redeem it on their phone. DealPass does not sell anything - you pay the business directly.',
+    canonical: `${siteUrl}/`,
+    image: OG_IMAGE,
+    noindex: pageNoindex(),
+    jsonLd: JSON.stringify({
+      '@context': 'https://schema.org',
+      '@graph': [
+        { '@type': 'WebSite', name: 'DealPass', url: siteUrl },
+        {
+          '@type': 'Organization',
+          name: 'DealPass',
+          url: siteUrl,
+          logo: OG_IMAGE,
+        },
+      ],
+    }),
+  };
+
+  let offers: any[] = [];
+  try {
+    offers = await prisma.offer.findMany({ where: liveWhere(), ...offersQuery, take: 6 });
+  } catch {
+    offers = [];
+  }
+
+  sendHtml(res, renderHomePage({ meta, offers: offers.map(offerLink) }, loadShell()));
+});
+
+// GET /offers - real active offers, paged with real page numbers, plus a plain
+// location box (type a suburb or postcode and pick from the list).
+router.get('/offers', async (req: Request, res: Response) => {
+  const location = clean(req.query.location, 80);
+  const perPage = 12;
+  const requested = parseInt(String(req.query.page ?? '1'), 10);
+  const page = Number.isFinite(requested) && requested > 1 ? Math.floor(requested) : 1;
+
+  const where: any = liveWhere();
+  if (location) {
+    where.OR = [
+      { city: { contains: location } },
+      { business: { city: { contains: location } } },
+    ];
+  }
+
+  let offers: any[] = [];
+  let total = 0;
+  let cities: string[] = [];
+  try {
+    const [rows, count, cityRows] = await Promise.all([
+      prisma.offer.findMany({ where, ...offersQuery, skip: (page - 1) * perPage, take: perPage }),
+      prisma.offer.count({ where }),
+      prisma.offer.findMany({
+        where: liveWhere(),
+        select: { city: true, business: { select: { city: true } } },
+        take: 500,
+      }),
+    ]);
+    offers = rows;
+    total = count;
+    const citySet = new Set<string>();
+    for (const row of cityRows as any[]) {
+      if (row.city) citySet.add(row.city);
+      if (row.business?.city) citySet.add(row.business.city);
+    }
+    cities = [...citySet].sort();
+  } catch {
+    offers = [];
+    total = 0;
+  }
+
+  const pageCount = Math.max(1, Math.ceil(total / perPage));
+
+  sendHtml(
+    res,
+    renderOffersPage(
+      {
+        meta: {
+          title: 'Local deals near you - DealPass',
+          description:
+            'Browse live local deals by area. Type a suburb or postcode to see offers from nearby businesses.',
+          canonical: `${siteUrl}/offers`,
+          image: OG_IMAGE,
+          noindex: pageNoindex(),
+        },
+        location,
+        cities,
+        offers: offers.map(offerLink),
+        page,
+        pageCount,
+      },
+      loadShell()
+    )
+  );
+});
+
+// GET /offers/:id - one server-rendered page per real, approved offer, with
+// Offer structured data built only from real fields. Expired = 200 + noindex;
+// pending/removed = 404.
+router.get('/offers/:id', async (req: Request, res: Response) => {
+  try {
+    const offer = await findOfferBySlug(req.params.id);
+    if (!offer || offer.status !== 'ACTIVE') return sendNotFound(res);
+
+    const expired = offer.validTo.getTime() < Date.now();
+    const businessName = offer.business?.tradingName || 'Local business';
+    const description = offer.shortDescription || offer.longDescription || '';
+    const area = areaOf(offer);
+
+    const jsonLd = expired
+      ? undefined
+      : JSON.stringify({
+          '@context': 'https://schema.org',
+          '@type': 'Offer',
+          name: offer.title,
+          description,
+          url: `${siteUrl}/offers/${offer.id}`,
+          validFrom: offer.validFrom.toISOString().slice(0, 10),
+          validThrough: offer.validTo.toISOString().slice(0, 10),
+          seller: { '@type': 'Organization', name: businessName },
+          ...(area ? { areaServed: area } : {}),
+        });
+
+    sendHtml(
+      res,
+      renderOfferDetailPage(
+        {
+          meta: {
+            title: `${offer.title} - ${businessName} | DealPass`,
+            description: description.slice(0, 160),
+            canonical: `${siteUrl}/offers/${offer.id}`,
+            image: offer.imageUrl || null,
+            noindex: pageNoindex(expired),
+            jsonLd,
+          },
+          title: offer.title,
+          businessName,
+          area,
+          description,
+          price: priceFromOffer(offer),
+          terms: termsFromOffer(offer),
+          validity: `${formatDate(offer.validFrom)} to ${formatDate(offer.validTo)}`,
+          expired,
+          appUrl: `/offers/${offer.id}`,
+        },
+        loadShell()
+      )
+    );
+  } catch {
+    return sendNotFound(res);
+  }
+});
+
+// The plain-text pages. Their headings match what the client renders so there
+// is no cloaking between the server HTML and the page after React loads.
+const ABOUT_PAGE: TextPageInput = {
+  meta: {
+    title: 'What is DealPass? - DealPass',
+    description:
+      'DealPass is a discovery platform that connects people with deals from local restaurants, activities, beauty services and shops.',
+    canonical: `${siteUrl}/about`,
+    image: OG_IMAGE,
+    noindex: pageNoindex(),
+  },
+  heading: 'What is DealPass?',
+  intro:
+    'DealPass is your digital pass to real-world deals and discounts. Find offers from local restaurants, family activities, beauty services and more.',
+  sections: [
+    {
+      heading: 'Our mission',
+      paragraphs: ['Connect local.'],
+      bullets: [
+        'For users: unlock coupons with credits, show them at the business, and save money on everyday outings. No upfront subscription fee to start.',
+        'For businesses: attract new and repeat customers with trackable offers. Each promotion gets its own public link and QR code.',
+      ],
+    },
+    {
+      heading: 'How DealPass works',
+      paragraphs: [
+        'DealPass is a discovery platform. Deals are listed by the merchants themselves, and any purchase, booking or redemption is made directly with the merchant. DealPass does not sell the products or services.',
+      ],
+    },
+  ],
+  cta: { label: 'Browse deals', href: '/offers' },
+  note: 'Deals are listed by merchants and used at your own risk - please read our Terms.',
+};
+
+const TERMS_PAGE: TextPageInput = {
+  meta: {
+    title: 'Terms of Service - DealPass',
+    description:
+      'The terms that apply when you use DealPass: how deals and credits work, and the responsibilities of shoppers and merchants.',
+    canonical: `${siteUrl}/terms`,
+    image: OG_IMAGE,
+    noindex: pageNoindex(),
+  },
+  heading: 'Terms of Service',
+  intro: 'Deals are listed by merchants and used at your own risk.',
+  sections: [
+    {
+      heading: '1. General disclaimer',
+      paragraphs: [
+        'DealPass (the platform) acts solely as a discovery and connection platform. We do not sell the products or services listed on this app. We simply connect users with local businesses (merchants) who provide these offers.',
+      ],
+    },
+    {
+      heading: '2. Redemption and purchase',
+      paragraphs: [
+        'Any transaction, purchase or booking is made directly between you (the user) and the merchant. DealPass is not a party to these transactions and is not responsible for the quality, safety or legality of the items or services advertised.',
+      ],
+    },
+    {
+      heading: '3. Credits and unlocks',
+      paragraphs: [
+        'Credits are a virtual utility used to unlock coupon codes on the platform. Unlocking a deal reveals a coupon code but does not guarantee availability at the merchant, for example if a restaurant is fully booked. Book ahead where you can.',
+      ],
+    },
+    {
+      heading: '4. Merchant responsibility',
+      paragraphs: [
+        'Merchants are responsible for honouring the deals they list on DealPass. If a merchant refuses to honour a valid, unexpired coupon, report it through our support channels and we will investigate.',
+      ],
+    },
+    {
+      heading: '5. Changes to terms',
+      paragraphs: [
+        'We may update these terms from time to time. Continued use of the app means you accept the current terms.',
+      ],
+    },
+  ],
+  note: `Last updated: ${formatDate(new Date())}.`,
+};
+
+const PRIVACY_PAGE: TextPageInput = {
+  meta: {
+    title: 'Privacy Policy - DealPass',
+    description:
+      'What DealPass stores, why we store it, and the choices you have. We keep data collection to the minimum needed to run the service.',
+    canonical: `${siteUrl}/privacy`,
+    image: OG_IMAGE,
+    noindex: pageNoindex(),
+  },
+  heading: 'Privacy Policy',
+  intro:
+    'DealPass is a family-friendly local deals platform. This page explains, in plain language, what information we store, why we store it, and the choices you have. We keep data collection to the minimum needed to run the service.',
+  sections: [
+    {
+      heading: '1. What we store',
+      paragraphs: ['When you use DealPass we may store the following:'],
+      bullets: [
+        'Account details: your email address and your name.',
+        'Login credentials: a securely hashed password (we never store your raw password).',
+        'Business information: if you register a business, the business name, address, contact details and the offers you publish.',
+        'Activity: the deals you unlock and the redemptions you make, so coupons can be verified and your history shown to you.',
+        'Credits and referrals: your credit balance and referral activity that powers the free-credits system.',
+      ],
+    },
+    {
+      heading: '2. Cookies and local storage',
+      paragraphs: [
+        'We use your browser local storage to keep you signed in and to remember basic preferences such as your chosen region and language. We do not use advertising cookies and we do not run third-party ad trackers on this site.',
+      ],
+    },
+    {
+      heading: '3. How we use your data',
+      paragraphs: [
+        'Your data is used only to operate the service: to authenticate you, display your offers and redemptions, verify coupons with the business that issued them, and credit referrals. We do not sell or rent your personal data, and we do not share it with advertisers.',
+      ],
+    },
+    {
+      heading: '4. Your choices',
+      paragraphs: [
+        'You can request a copy of your data or ask us to delete your account at any time. Deleting your account removes your personal details from our systems, subject to any records we are legally required to keep, for example completed redemption records.',
+      ],
+    },
+    {
+      heading: '5. Contact us',
+      paragraphs: [
+        'Questions about this policy or your data? Use our contact page and we will be happy to help.',
+      ],
+    },
+  ],
+  cta: { label: 'Contact us', href: '/contact' },
+};
+
+const CONTACT_PAGE: TextPageInput = {
+  meta: {
+    title: 'Contact Us - DealPass',
+    description:
+      'Get in touch with DealPass about an account, privacy, billing or a business listing. Email support@dealpass.app.',
+    canonical: `${siteUrl}/contact`,
+    image: OG_IMAGE,
+    noindex: pageNoindex(),
+  },
+  heading: 'Contact Us',
+  intro:
+    'We are happy to help with any question about DealPass, your account, or your business listing. Pick the option below that fits best.',
+  sections: [
+    {
+      heading: 'Fastest: AI Concierge',
+      paragraphs: [
+        'Have a quick question? Use the AI Concierge chat in the bottom-right corner of any page. It answers common questions about deals, credits and redemptions instantly.',
+      ],
+    },
+    {
+      heading: 'Email support',
+      paragraphs: [
+        'For account, privacy or billing questions, email us at support@dealpass.app and we will get back to you as soon as we can.',
+      ],
+    },
+    {
+      heading: 'Businesses',
+      paragraphs: [
+        'Want to list your business and publish offers? Post your first deal free from the post a deal page.',
+      ],
+    },
+  ],
+  cta: { label: 'Post a deal', href: '/post' },
+};
+
+router.get('/about', (_req: Request, res: Response) => {
+  sendHtml(res, renderTextPage(ABOUT_PAGE, loadShell()));
+});
+router.get('/terms', (_req: Request, res: Response) => {
+  sendHtml(res, renderTextPage(TERMS_PAGE, loadShell()));
+});
+router.get('/privacy', (_req: Request, res: Response) => {
+  sendHtml(res, renderTextPage(PRIVACY_PAGE, loadShell()));
+});
+router.get('/contact', (_req: Request, res: Response) => {
+  sendHtml(res, renderTextPage(CONTACT_PAGE, loadShell()));
+});
+
 // GET /faq - a real, indexable FAQ page with FAQPage structured data.
 // Served as plain HTML (never the SPA shell) so crawlers see the answers.
 router.get('/faq', (_req: Request, res: Response) => {
-  res.status(200).type('html').send(renderFaqPage(siteUrl));
+  sendHtml(res, renderFaqPage(siteUrl));
 });
 
 // GET /deal/<id>-<slug> - public deal page (plain HTML, no JS bundle).
@@ -198,7 +591,7 @@ router.get('/deal/:slugId', async (req: Request, res: Response) => {
       phone: (offer.business as any)?.phone || null,
     });
 
-    res.status(200).type('html').send(html);
+    sendHtml(res, html);
   } catch {
     return sendNotFound(res);
   }
@@ -233,7 +626,7 @@ router.get('/biz/:slug', async (req: Request, res: Response) => {
       phone: business.phone || null,
     });
 
-    res.status(200).type('html').send(html);
+    sendHtml(res, html);
   } catch {
     return sendNotFound(res);
   }
@@ -273,41 +666,56 @@ router.get('/deals/:country/:city', async (req: Request, res: Response) => {
       },
     });
 
-    res.status(200).type('html').send(html);
+    sendHtml(res, html);
   } catch {
     return sendNotFound(res);
   }
 });
 
-// GET /post - one-minute posting flow (prefilled from directory listings).
+// GET /post - one-minute posting flow. Values can be prefilled from the URL so
+// support replies can send a business a ready-to-finish link. The `pf_` keys are
+// the documented ones; the older `name`/`city` keys keep working.
 router.get('/post', (req: Request, res: Response) => {
-  const rawName = typeof req.query.name === 'string' ? req.query.name : '';
-  const rawCity = typeof req.query.city === 'string' ? req.query.city : '';
-  const rawSource = typeof req.query.source === 'string' ? req.query.source : '';
-  const rawListing = typeof req.query.listing === 'string' ? req.query.listing : '';
+  const raw = (key: string): string => (typeof req.query[key] === 'string' ? (req.query[key] as string) : '');
+  const firstOf = (...keys: string[]): string => {
+    for (const key of keys) {
+      const value = raw(key);
+      if (value) return value;
+    }
+    return '';
+  };
 
   // Validate (and bound) prefilled values. Rendering also HTML-escapes them.
-  const name = rawName.replace(/[\u0000-\u001F\u007F]/g, '').trim().slice(0, 80);
-  const city = rawCity.replace(/[\u0000-\u001F\u007F]/g, '').trim().slice(0, 80);
+  const name = clean(firstOf('pf_name', 'name'), 80);
+  const email = clean(firstOf('pf_email', 'email'), 160);
+  const city = clean(firstOf('pf_city', 'city'), 80);
+  const web = clean(firstOf('pf_web', 'web', 'website'), 200);
+  const phone = clean(firstOf('pf_phone', 'phone'), 40);
+  const rawSource = raw('source');
+  const rawListing = raw('listing');
   const source = /^[a-z0-9_-]{0,32}$/i.test(rawSource) ? rawSource : '';
   const listing = /^[a-z0-9_-]{0,64}$/i.test(rawListing) ? rawListing : '';
 
   const html = renderPostPage({
     name,
+    email,
     city,
+    web,
+    phone,
     source,
     listing,
     countries: POST_COUNTRIES,
     meta: {
-      title: 'Post a free deal - DealPass',
-      description: 'List your first local deal free in about a minute. Reviewed before it goes live.',
+      title: 'Post a deal for your business - DealPass',
+      description:
+        'Post your first local deal free in about a minute. We review every deal before it goes live.',
       canonical: `${siteUrl}/post`,
-      image: null,
+      image: OG_IMAGE,
       noindex: pageNoindex(),
     },
   });
 
-  res.status(200).type('html').send(html);
+  sendHtml(res, html);
 });
 
 // POST /post - submit a deal for moderation (the one-minute mobile flow).
@@ -325,7 +733,8 @@ router.post('/post', async (req: Request, res: Response) => {
   const photoUrl = clean(body.photoUrl, 500);
 
   const renderError = (message: string) =>
-    res.status(400).type('html').send(
+    sendHtml(
+      res,
       renderMessagePage({
         meta: {
           title: 'Post a deal - DealPass',
@@ -337,7 +746,8 @@ router.post('/post', async (req: Request, res: Response) => {
         message,
         ctaHref: '/post',
         ctaLabel: 'Back to the form',
-      })
+      }),
+      400
     );
 
   if (!EMAIL_RE.test(email)) return renderError('Please enter a valid email address.');
@@ -440,7 +850,8 @@ router.post('/post', async (req: Request, res: Response) => {
       text: `Thanks for posting "${finalTitle}" on DealPass. It is now in review.\n\nSign in to manage your listing: ${link}\n`,
     });
 
-    res.status(200).type('html').send(
+    sendHtml(
+      res,
       renderMessagePage({
         meta: {
           title: 'Deal submitted - DealPass',

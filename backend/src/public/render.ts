@@ -65,6 +65,41 @@ header.site a,.row .t{color:#e2e8f0}
 }
 `;
 
+// Styles for the public-page blocks that are injected into the SPA shell
+// (inside #root). They are inlined into the page head so the pre-React paint
+// is readable and laid out sensibly; React replaces the whole #root subtree.
+const DP_CSS = `
+.dp-hero{padding:4px 0 8px}
+.dp-hero h1{font-size:26px;margin:0 0 8px}
+.dp-hero p{font-size:15px;color:#475569;margin:0 0 14px}
+.dp-card{background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:18px;margin:16px 0}
+.dp-card h2{font-size:16px;margin:0 0 8px}
+.dp-card ol,.dp-card ul{padding-left:18px;margin:6px 0}
+.dp-card li{margin:4px 0}
+.dp-btn{display:inline-block;background:#2563eb;color:#fff;text-decoration:none;font-weight:700;padding:12px 20px;border-radius:10px;margin:6px 8px 0 0}
+.dp-btn-alt{background:#fff;color:#2563eb;border:1px solid #2563eb}
+.dp-muted{color:#64748b;font-size:14px}
+.dp-empty{text-align:center;padding:22px 12px}
+.dp-offer{list-style:none;padding:12px 0;border-bottom:1px solid #f1f5f9}
+.dp-offer:last-child{border-bottom:0}
+.dp-offer-title{font-weight:600;text-decoration:none;color:#0f172a;display:block}
+.dp-offer-meta{color:#64748b;font-size:14px}
+.dp-loc{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;margin:12px 0}
+.dp-loc label{display:block;font-size:13px;color:#475569;margin-bottom:4px}
+.dp-loc input{flex:1 1 200px;min-width:0;padding:10px;border:1px solid #cbd5e1;border-radius:8px}
+.dp-loc button{background:#2563eb;color:#fff;border:0;font-weight:700;padding:11px 18px;border-radius:8px;cursor:pointer}
+.dp-pager{margin:16px 0;display:flex;flex-wrap:wrap;gap:8px}
+.dp-pager a,.dp-pager span{padding:8px 12px;border:1px solid #cbd5e1;border-radius:8px;text-decoration:none;color:#2563eb;font-size:14px}
+.dp-pager .dp-cur{background:#2563eb;color:#fff;border-color:#2563eb}
+.dp-links a{display:inline-block;margin:0 12px 6px 0;font-size:14px}
+@media (prefers-color-scheme:dark){
+.dp-card{background:#1e293b;border-color:#334155}
+.dp-offer{border-color:#334155}
+.dp-offer-title{color:#e2e8f0}
+.dp-hero p,.dp-muted,.dp-offer-meta{color:#94a3b8}
+}
+`;
+
 const renderPage = (meta: PageMeta, body: string): string => {
   const image = meta.image
     ? `
@@ -94,7 +129,7 @@ ${robots}
 <meta property="og:description" content="${escapeHtml(meta.description)}" />
 <meta property="og:type" content="website" />
 <meta property="og:url" content="${escapeHtml(meta.canonical)}" />${image}${jsonLd}
-<style>${BASE_CSS}</style>
+<style>${BASE_CSS}${DP_CSS}</style>
 </head>
 <body>
 <header class="site"><a href="/">${SITE_NAME}</a></header>
@@ -249,18 +284,25 @@ export const renderCityPage = (input: CityPageInput): string => {
 };
 
 export interface PostPageInput {
-  /** Prefilled values echoed back into the form (already validated). */
+  /** Prefilled values echoed back into the form (already validated + escaped). */
   name: string;
+  email: string;
   city: string;
+  web: string;
+  phone: string;
   source: string;
   listing: string;
   countries: Array<{ code: string; name: string }>;
   meta: PageMeta;
 }
 
+const inputStyle = 'width:100%;padding:10px;border:1px solid #cbd5e1;border-radius:8px';
+
 /**
- * The one-minute posting flow. Three steps shown on a single mobile screen:
- * 1) contact email, 2) business name + suburb/city, 3) the offer + optional photo.
+ * The one-minute posting flow for a business owner. Three steps shown on a
+ * single mobile screen: 1) contact email, 2) business details, 3) the offer.
+ * Values in the URL (pf_name, pf_email, pf_city, pf_web, pf_phone) prefill the
+ * matching fields so support replies can send a ready-to-finish link.
  */
 export const renderPostPage = (input: PostPageInput): string => {
   const countryOptions = input.countries
@@ -269,24 +311,40 @@ export const renderPostPage = (input: PostPageInput): string => {
 
   const body = `
 <div class="card">
-  <h1>Post a free deal</h1>
+  <h1>Post a deal for your business</h1>
   <p class="muted">One minute, three steps. We review every deal before it goes live.</p>
+  <p>Posting is free. We only need your contact email, a few details about your business,
+  and the offer itself. Sign-in is by email link - there is no password to remember.</p>
+</div>
+<div class="card">
+  <h2>What we need</h2>
+  <ul class="terms">
+    <li>A contact email so you can sign in and manage the listing.</li>
+    <li>Your business name and the suburb or city where you trade.</li>
+    <li>The offer: a short title, what the customer gets, and an end date.</li>
+    <li>A photo is optional. Use a real photo of your business or offer.</li>
+  </ul>
+  <h2>How review works</h2>
+  <p>Every deal is checked by a person before it goes live. We keep listings family-safe and
+  honest, so most reviews are quick. You will get an email when your deal is approved.</p>
 </div>
 <form class="card" method="post" action="/post">
   <h2>Step 1 - Your email</h2>
-  <p><input name="email" type="email" required placeholder="you@example.com" style="width:100%;padding:10px;border:1px solid #cbd5e1;border-radius:8px" /></p>
+  <p><input name="email" type="email" required value="${escapeHtml(input.email)}" placeholder="you@example.com" style="${inputStyle}" /></p>
 
   <h2>Step 2 - Your business</h2>
-  <p><input name="businessName" required value="${escapeHtml(input.name)}" placeholder="Business name" style="width:100%;padding:10px;border:1px solid #cbd5e1;border-radius:8px" /></p>
-  <p><input name="city" required value="${escapeHtml(input.city)}" placeholder="Suburb or city" style="width:100%;padding:10px;border:1px solid #cbd5e1;border-radius:8px" /></p>
-  <p><select name="country" style="width:100%;padding:10px;border:1px solid #cbd5e1;border-radius:8px">${countryOptions}</select></p>
+  <p><input name="businessName" required value="${escapeHtml(input.name)}" placeholder="Business name" style="${inputStyle}" /></p>
+  <p><input name="city" required value="${escapeHtml(input.city)}" placeholder="Suburb or city" style="${inputStyle}" /></p>
+  <p><input name="phone" value="${escapeHtml(input.phone)}" placeholder="Phone (optional)" style="${inputStyle}" /></p>
+  <p><input name="website" type="url" value="${escapeHtml(input.web)}" placeholder="Website (optional)" style="${inputStyle}" /></p>
+  <p><select name="country" style="${inputStyle}">${countryOptions}</select></p>
 
   <h2>Step 3 - Your offer</h2>
-  <p><input name="title" required placeholder="Deal title (e.g. 2-for-1 burgers)" style="width:100%;padding:10px;border:1px solid #cbd5e1;border-radius:8px" /></p>
-  <p><textarea name="whatYouGet" required rows="3" placeholder="What the customer gets" style="width:100%;padding:10px;border:1px solid #cbd5e1;border-radius:8px"></textarea></p>
-  <p><input name="offerValue" placeholder="Price or % off (e.g. 50% off, $15)" style="width:100%;padding:10px;border:1px solid #cbd5e1;border-radius:8px" /></p>
-  <p><label class="muted">Expiry date<br /><input name="expiry" type="date" required style="width:100%;padding:10px;border:1px solid #cbd5e1;border-radius:8px" /></label></p>
-  <p><input name="photoUrl" type="url" placeholder="Photo URL (optional)" style="width:100%;padding:10px;border:1px solid #cbd5e1;border-radius:8px" /></p>
+  <p><input name="title" required placeholder="Deal title (e.g. 2-for-1 burgers)" style="${inputStyle}" /></p>
+  <p><textarea name="whatYouGet" required rows="3" placeholder="What the customer gets" style="${inputStyle}"></textarea></p>
+  <p><input name="offerValue" placeholder="Price or % off (e.g. 50% off, $15)" style="${inputStyle}" /></p>
+  <p><label class="muted">End date<br /><input name="expiry" type="date" required style="${inputStyle}" /></label></p>
+  <p><input name="photoUrl" type="url" placeholder="Photo URL (optional)" style="${inputStyle}" /></p>
 
   <input type="hidden" name="source" value="${escapeHtml(input.source)}" />
   <input type="hidden" name="listing" value="${escapeHtml(input.listing)}" />
@@ -322,13 +380,17 @@ export const renderMessagePage = (input: MessagePageInput): string => {
 export const renderNotFoundPage = (): string => {
   const body = `
 <div class="card empty">
-  <h1>Not found</h1>
-  <p class="muted">This page is no longer available.</p>
-  <a class="cta" href="/">Browse deals</a>
+  <h1>Page not found</h1>
+  <p class="muted">We could not find that page. It may have moved or never existed.</p>
+  <p>
+    <a class="cta" href="/">Home</a>
+    <a class="cta alt" href="/offers">Deals</a>
+    <a class="cta alt" href="/post">Post a deal</a>
+  </p>
 </div>`;
   return renderPage(
     {
-      title: `Not found - ${SITE_NAME}`,
+      title: `Page not found - ${SITE_NAME}`,
       description: 'The page you requested could not be found.',
       canonical: '/',
       noindex: true,
@@ -409,4 +471,313 @@ export const renderFaqPage = (siteUrl = ''): string => {
     },
     body
   );
+};
+
+// ---------------------------------------------------------------------------
+// Pages that live inside the single-page app.
+//
+// For these the router passes the built SPA shell (dist/index.html). We replace
+// the shell's title/description/canonical/OG tags with this page's values and
+// drop the real body inside <div id="root">. The SPA bundle then takes over on
+// load and React renders the same page, so the visitor never sees an empty
+// shell and crawlers get the content without running JavaScript. When the shell
+// is not available (dev, tests) the same body is served as a standalone page.
+// ---------------------------------------------------------------------------
+
+/** Replace one head tag, or insert it if the pattern is not present. */
+const swapTag = (html: string, pattern: RegExp, replacement: string): string =>
+  pattern.test(html) ? html.replace(pattern, replacement) : html;
+
+const injectIntoShell = (shell: string, meta: PageMeta, body: string): string => {
+  let html = shell;
+
+  html = swapTag(html, /<title>[\s\S]*?<\/title>/i, `<title>${escapeHtml(meta.title)}</title>`);
+  html = swapTag(
+    html,
+    /<meta\s+name="description"[^>]*>/i,
+    `<meta name="description" content="${escapeHtml(meta.description)}" />`
+  );
+  html = swapTag(
+    html,
+    /<link\s+rel="canonical"[^>]*>/i,
+    `<link rel="canonical" href="${escapeHtml(meta.canonical)}" />`
+  );
+  html = swapTag(
+    html,
+    /<meta\s+property="og:title"[^>]*>/i,
+    `<meta property="og:title" content="${escapeHtml(meta.title)}" />`
+  );
+  html = swapTag(
+    html,
+    /<meta\s+property="og:description"[^>]*>/i,
+    `<meta property="og:description" content="${escapeHtml(meta.description)}" />`
+  );
+  html = swapTag(
+    html,
+    /<meta\s+property="og:url"[^>]*>/i,
+    `<meta property="og:url" content="${escapeHtml(meta.canonical)}" />`
+  );
+
+  // Build the extra head tags for this page.
+  const extra: string[] = [
+    `<meta property="og:site_name" content="${SITE_NAME}" />`,
+    `<meta property="og:type" content="website" />`,
+  ];
+
+  if (meta.image) {
+    html = swapTag(
+      html,
+      /<meta\s+property="og:image"[^>]*>/i,
+      `<meta property="og:image" content="${escapeHtml(meta.image)}" />`
+    );
+    extra.push(`<meta name="twitter:card" content="summary_large_image" />`);
+    extra.push(`<meta name="twitter:image" content="${escapeHtml(meta.image)}" />`);
+  } else {
+    // Remove the shell's default OG image so no page-level image is implied.
+    html = html.replace(/\s*<meta\s+property="og:image"[^>]*>/i, '');
+    extra.push(`<meta name="twitter:card" content="summary" />`);
+  }
+
+  // Exactly one robots directive per page.
+  html = html.replace(/<meta\s+name="robots"[^>]*>\s*/i, '');
+  if (meta.noindex) extra.push(`<meta name="robots" content="noindex" />`);
+  if (meta.jsonLd) extra.push(`<script type="application/ld+json">${meta.jsonLd}</script>`);
+
+  // Add the page-specific head tags and our layout CSS in one pass.
+  const head = [...extra, `<style>${DP_CSS}</style>`].join('\n    ');
+  html = html.replace(/<\/head>/i, `    ${head}\n  </head>`);
+
+  // Drop the real page into the app mount point.
+  html = html.replace(/<div id="root"><\/div>/i, `<div id="root">${body}</div>`);
+
+  return html;
+};
+
+/** Standalone page when no SPA shell is available, otherwise injected into it. */
+const compose = (meta: PageMeta, body: string, shell: string | null): string =>
+  shell ? injectIntoShell(shell, meta, body) : renderPage(meta, body);
+
+export interface OfferLink {
+  title: string;
+  businessName: string;
+  area: string;
+  url: string;
+}
+
+const offerRows = (offers: OfferLink[]): string =>
+  `<ul>${offers
+    .map(
+      (o) => `<li class="dp-offer">
+    <a class="dp-offer-title" href="${escapeHtml(o.url)}">${escapeHtml(o.title)}</a>
+    <span class="dp-offer-meta">${escapeHtml(o.businessName)}${
+        o.area ? ` &middot; ${escapeHtml(o.area)}` : ''
+      }</span>
+  </li>`
+    )
+    .join('')}</ul>`;
+
+/** The shared, honest empty state used on the home and deals pages. */
+const EMPTY_DEALS = `<div class="dp-empty">
+    <p><strong>No deals in your area yet.</strong> Are you a local business? Post your first deal free.</p>
+    <a class="dp-btn" href="/post">Post a deal</a>
+  </div>`;
+
+export interface HomePageInput {
+  meta: PageMeta;
+  offers: OfferLink[];
+}
+
+export const renderHomePage = (input: HomePageInput, shell: string | null = null): string => {
+  const dealsSection = input.offers.length
+    ? offerRows(input.offers)
+    : EMPTY_DEALS;
+
+  const body = `
+<section class="dp-hero">
+  <h1>Local deals from businesses near you</h1>
+  <p>DealPass shows offers posted by local businesses near you. Shoppers save a deal and redeem it
+  on their phone. DealPass does not sell anything - you pay the business directly.</p>
+  <a class="dp-btn" href="/offers">Find deals near me</a>
+</section>
+<section class="dp-card">
+  <h2>How it works for shoppers</h2>
+  <ol>
+    <li>Browse deals near you.</li>
+    <li>Save the deal to your pass.</li>
+    <li>Show it at the business when you pay.</li>
+  </ol>
+</section>
+<section class="dp-card">
+  <h2>How it works for businesses</h2>
+  <ol>
+    <li>Post your first deal for free.</li>
+    <li>We review it, then it goes live.</li>
+    <li>New customers walk in.</li>
+  </ol>
+  <a class="dp-btn dp-btn-alt" href="/post">Post a deal</a>
+</section>
+<section class="dp-card">
+  <h2>Newest deals</h2>
+  ${dealsSection}
+</section>
+<section class="dp-card dp-links">
+  <a href="/offers">Browse deals</a>
+  <a href="/post">Post a deal</a>
+  <a href="/faq">FAQ</a>
+  <a href="/about">About</a>
+</section>`;
+
+  return compose(input.meta, body, shell);
+};
+
+export interface OffersPageInput {
+  meta: PageMeta;
+  /** The suburb/postcode the visitor typed, echoed back into the location box. */
+  location: string;
+  /** Real city values from live offers, offered as autocomplete choices. */
+  cities: string[];
+  offers: OfferLink[];
+  page: number;
+  pageCount: number;
+}
+
+const offersPager = (location: string, page: number, pageCount: number): string => {
+  if (pageCount <= 1) return '';
+  const href = (p: number) => {
+    const params = new URLSearchParams();
+    if (location) params.set('location', location);
+    if (p > 1) params.set('page', String(p));
+    const qs = params.toString();
+    return `/offers${qs ? `?${qs}` : ''}`;
+  };
+  const links: string[] = [];
+  for (let p = 1; p <= pageCount; p += 1) {
+    links.push(
+      p === page
+        ? `<span class="dp-cur">${p}</span>`
+        : `<a href="${escapeHtml(href(p))}">${p}</a>`
+    );
+  }
+  return `<nav class="dp-pager" aria-label="Pages">${links.join('')}</nav>`;
+};
+
+export const renderOffersPage = (input: OffersPageInput, shell: string | null = null): string => {
+  const options = input.cities
+    .map((c) => `<option value="${escapeHtml(c)}"></option>`)
+    .join('');
+
+  const body = `
+<div class="dp-card">
+  <h1>Local deals near you</h1>
+  <form class="dp-loc" method="get" action="/offers">
+    <div style="flex:1 1 220px;min-width:0">
+      <label for="location">Type your suburb or postcode</label>
+      <input id="location" name="location" list="dp-cities" value="${escapeHtml(input.location)}" placeholder="e.g. Bendigo or 3550" />
+      <datalist id="dp-cities">${options}</datalist>
+    </div>
+    <button type="submit">Show deals</button>
+  </form>
+  <p class="dp-muted">Type a suburb or postcode and pick from the list. We only use your device
+  location if you tap "Near me" inside the app.</p>
+</div>
+<section class="dp-card">
+  ${input.offers.length ? offerRows(input.offers) : EMPTY_DEALS}
+  ${offersPager(input.location, input.page, input.pageCount)}
+</section>`;
+
+  return compose(input.meta, body, shell);
+};
+
+export interface OfferDetailInput {
+  meta: PageMeta;
+  title: string;
+  businessName: string;
+  area: string;
+  description: string;
+  price: string | null;
+  terms: string[];
+  /** Human-readable validity window, e.g. "1 Dec 2026 to 31 Dec 2026". */
+  validity: string;
+  expired: boolean;
+  /** App route that opens the offer with the save / report flow. */
+  appUrl: string;
+}
+
+export const renderOfferDetailPage = (input: OfferDetailInput, shell: string | null = null): string => {
+  const terms = input.terms.length
+    ? `<h2>Terms</h2><ul>${input.terms.map((t) => `<li>${escapeHtml(t)}</li>`).join('')}</ul>`
+    : '';
+
+  const ended = input.expired
+    ? `<p><strong>This deal has ended.</strong> It is shown for reference only.</p>`
+    : '';
+
+  const actions = input.expired
+    ? `<p><a class="dp-btn dp-btn-alt" href="/offers">See live deals</a></p>`
+    : `<p>
+    <a class="dp-btn" href="${escapeHtml(input.appUrl)}">Save to my pass</a>
+    <a href="${escapeHtml(input.appUrl)}">Report a problem</a>
+  </p>`;
+
+  const body = `
+<div class="dp-card">
+  ${ended}
+  <h1>${escapeHtml(input.title)}</h1>
+  <p class="dp-muted">${escapeHtml(input.businessName)}${
+    input.area ? ` &middot; ${escapeHtml(input.area)}` : ''
+  }</p>
+  ${input.price ? `<p class="price">${escapeHtml(input.price)}</p>` : ''}
+  <p>${escapeHtml(input.description)}</p>
+  <h2>Valid</h2>
+  <p class="dp-muted">${escapeHtml(input.validity)}</p>
+  ${terms}
+  ${actions}
+</div>`;
+
+  return compose(input.meta, body, shell);
+};
+
+export interface TextSection {
+  heading?: string;
+  paragraphs?: string[];
+  bullets?: string[];
+}
+
+export interface TextPageInput {
+  meta: PageMeta;
+  heading: string;
+  intro: string;
+  sections: TextSection[];
+  cta?: { label: string; href: string };
+  note?: string;
+}
+
+/** About / Terms / Privacy / Contact (and similar) plain-text pages. */
+export const renderTextPage = (input: TextPageInput, shell: string | null = null): string => {
+  const sections = input.sections
+    .map((s) => {
+      const heading = s.heading ? `<h2>${escapeHtml(s.heading)}</h2>` : '';
+      const paragraphs = (s.paragraphs || []).map((p) => `<p>${escapeHtml(p)}</p>`).join('');
+      const bullets =
+        s.bullets && s.bullets.length
+          ? `<ul>${s.bullets.map((b) => `<li>${escapeHtml(b)}</li>`).join('')}</ul>`
+          : '';
+      return `<section class="dp-card">${heading}${paragraphs}${bullets}</section>`;
+    })
+    .join('\n');
+
+  const cta = input.cta
+    ? `<p><a class="dp-btn" href="${escapeHtml(input.cta.href)}">${escapeHtml(input.cta.label)}</a></p>`
+    : '';
+  const note = input.note ? `<p class="dp-muted">${escapeHtml(input.note)}</p>` : '';
+
+  const body = `
+<div class="dp-card">
+  <h1>${escapeHtml(input.heading)}</h1>
+  <p class="dp-muted">${escapeHtml(input.intro)}</p>
+</div>
+${sections}
+<div class="dp-card">${cta}${note}</div>`;
+
+  return compose(input.meta, body, shell);
 };
