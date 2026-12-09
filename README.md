@@ -54,6 +54,8 @@ cp .env.example .env
 | `JWT_SECRET` | yes | Long random string used to sign auth tokens. Generate with `openssl rand -hex 32`. |
 | `GEMINI_API_KEY` | no | Optional. Leave empty to keep the paid Gemini integration disabled. |
 | `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` | no | Optional web-push keys. Leave empty to keep push disabled. |
+| `PUBLIC_PAGES_INDEXING` | no | Set to `true` to let server-rendered public pages be indexed. Off by default (pages emit `noindex`). |
+| `INDEXNOW_KEY` | no | Optional IndexNow key. When set (and indexing is on), new/changed pages are submitted to IndexNow. Serve the matching key file at `https://<site>/<KEY>.txt`. Leave empty to keep IndexNow off. |
 
 > **Do not set `NODE_ENV` in `.env`** — Vite rejects it at build time. On the server,
 > let **systemd** set it via `Environment=NODE_ENV=production` (see the unit file below).

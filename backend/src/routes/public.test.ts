@@ -6,6 +6,7 @@ import request from 'supertest';
 import app, { assetCacheControl } from '../app';
 import { renderHomePage } from '../public/render';
 import prisma from '../prisma';
+import { indexNowReady, notifyIndexNow } from '../utils/indexnow';
 
 // Acceptance tests for the server-rendered public pages and the posting flow.
 // They exercise the real Express app through supertest against an isolated
@@ -24,6 +25,8 @@ const suffix = Math.random().toString(36).slice(2, 10);
 let ownerId = '';
 let businessId = '';
 let approvedOfferId = '';
+let expiredOfferId = '';
+let pendingOfferId = '';
 const approvedSlug = `two-for-one-coffee-${suffix}`;
 const expiredSlug = `expired-coffee-${suffix}`;
 const pendingSlug = `pending-coffee-${suffix}`;
@@ -86,7 +89,7 @@ beforeAll(async () => {
   approvedOfferId = approved.id;
 
   // Expired but still ACTIVE (we keep expired deals, we just show them as expired).
-  await prisma.offer.create({
+  const expired = await prisma.offer.create({
     data: {
       ...offerBase,
       businessId: business.id,
@@ -98,9 +101,10 @@ beforeAll(async () => {
       publicUrlSlug: expiredSlug,
     },
   });
+  expiredOfferId = expired.id;
 
   // Still in the moderation queue: must never be publicly visible.
-  await prisma.offer.create({
+  const pending = await prisma.offer.create({
     data: {
       ...offerBase,
       businessId: business.id,
@@ -112,6 +116,7 @@ beforeAll(async () => {
       publicUrlSlug: pendingSlug,
     },
   });
+  pendingOfferId = pending.id;
 });
 
 afterAll(async () => {
@@ -364,13 +369,56 @@ describe('GET /offers/:id', () => {
 });
 
 describe('sitemap', () => {
-  it('lists every live offer page with a real lastmod', async () => {
+  it('serves a sitemap index that points at the child sitemaps', async () => {
     const res = await request(app).get('/sitemap.xml');
 
     expect(res.status).toBe(200);
+    expect(res.headers['content-type']).toMatch(/application\/xml/);
+    expect(res.text).toContain('<sitemapindex');
+    expect(res.text).toContain('https://dealpass.test/sitemap-pages.xml');
+    // A live offer exists in the shared test DB, so an offers sitemap is listed.
+    expect(res.text).toContain('https://dealpass.test/sitemap-offers-1.xml');
+  });
+
+  it('lists the 12 content pages, each with a real lastmod (never today for all)', async () => {
+    const res = await request(app).get('/sitemap-pages.xml');
+
+    expect(res.status).toBe(200);
+    expect(res.text).toContain('<urlset');
+    expect(res.text).toContain('https://dealpass.test/post');
+    expect(res.text).toContain('https://dealpass.test/faq');
+
+    const lastmods = [...res.text.matchAll(/<lastmod>([^<]+)<\/lastmod>/g)].map((m) => m[1]);
+    expect(lastmods).toHaveLength(12);
+    // Real content-change dates, not the same "today" stamped on every page.
+    expect(new Set(lastmods).size).toBeGreaterThan(1);
+    expect(lastmods).not.toContain(new Date().toISOString().slice(0, 10));
+  });
+
+  it('lists every live offer page with a real lastmod and leaves out the rest', async () => {
+    const res = await request(app).get('/sitemap-offers-1.xml');
+
+    expect(res.status).toBe(200);
+    expect(res.text).toContain('<urlset');
     expect(res.text).toContain(`https://dealpass.test/offers/${approvedOfferId}`);
     expect(res.text).toContain('<lastmod>');
-    expect(res.text).toContain('https://dealpass.test/post');
+    // Only indexable, live pages: no pending or expired deals.
+    expect(res.text).not.toContain(pendingOfferId);
+    expect(res.text).not.toContain(expiredOfferId);
+  });
+
+  it('404s a nonsense offers sitemap page', async () => {
+    const res = await request(app).get('/sitemap-offers-0.xml');
+    expect(res.status).toBe(404);
+  });
+});
+
+describe('IndexNow readiness', () => {
+  it('stays inert until indexing is switched on, and never throws', () => {
+    // PUBLIC_PAGES_INDEXING=false in the test env, so nothing is ever submitted.
+    expect(indexNowReady()).toBe(false);
+    expect(() => notifyIndexNow('/offers/example-id')).not.toThrow();
+    expect(() => notifyIndexNow(['/offers/a', '/biz/b'])).not.toThrow();
   });
 });
 

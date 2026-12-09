@@ -25,6 +25,10 @@ export const config = {
   siteUrl: process.env.SITE_URL || `http://localhost:${port}`,
   // When false, every server-rendered public page emits <meta name="robots" content="noindex">.
   publicPagesIndexing,
+  // IndexNow key. Optional: when set (and indexing is on) page changes are sent
+  // to IndexNow. The matching key file is served by the host at
+  // https://<site>/<key>.txt; the app never creates it. Never hardcode a value.
+  indexnowKey: process.env.INDEXNOW_KEY,
 };
 
 // Validate essential environment variables

@@ -168,42 +168,146 @@ app.get('/robots.txt', (req: Request, res: Response) => {
   );
 });
 
-app.get('/sitemap.xml', async (req: Request, res: Response) => {
-  const staticPaths = ['/', '/offers', '/post', '/about', '/terms', '/privacy', '/contact', '/agent-program', '/faq', '/llms.txt', '/login', '/signup'];
-  const urls = staticPaths
-    .map((p) => `  <url><loc>${siteUrl}${p}</loc></url>`)
-    .join('\n');
+// --- Sitemaps --------------------------------------------------------------
+// A sitemap index points at one child file per kind of page so no single file
+// ever approaches the 50,000-URL limit. Only indexable pages are listed: the
+// fixed content pages and the live (approved, unexpired) deals.
+const OFFERS_PER_SITEMAP = 50000;
+const SITEMAP_CACHE_MS = 60 * 60 * 1000; // Generated sitemaps are cached for an hour.
+const sitemapCache = new Map<string, { body: string; expiresAt: number }>();
 
-  // Every live offer gets its own page, with a real lastmod taken from the row.
-  let offerUrls = '';
+const cachedSitemap = (key: string): string | null => {
+  const hit = sitemapCache.get(key);
+  if (!hit) return null;
+  if (hit.expiresAt <= Date.now()) {
+    sitemapCache.delete(key);
+    return null;
+  }
+  return hit.body;
+};
+const cacheSitemap = (key: string, body: string): void => {
+  sitemapCache.set(key, { body, expiresAt: Date.now() + SITEMAP_CACHE_MS });
+};
+
+const escapeXml = (value: string): string =>
+  value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&apos;');
+
+const XML_HEADER = '<?xml version="1.0" encoding="UTF-8"?>';
+
+// The fixed content pages with the real date their content last changed (taken
+// from each page's own history), never "today" for every page. Deals carry
+// their own real lastmod from the database row.
+const STATIC_PAGES: Array<{ path: string; lastmod: string }> = [
+  { path: '/', lastmod: '2026-12-08' },
+  { path: '/offers', lastmod: '2026-12-08' },
+  { path: '/post', lastmod: '2026-12-08' },
+  { path: '/about', lastmod: '2026-12-04' },
+  { path: '/terms', lastmod: '2026-12-04' },
+  { path: '/privacy', lastmod: '2026-11-23' },
+  { path: '/contact', lastmod: '2026-11-23' },
+  { path: '/faq', lastmod: '2026-12-04' },
+  { path: '/agent-program', lastmod: '2026-11-22' },
+  { path: '/llms.txt', lastmod: '2026-12-08' },
+  { path: '/login', lastmod: '2026-11-27' },
+  { path: '/signup', lastmod: '2026-11-23' },
+];
+
+const buildPagesSitemap = (): string => {
+  const urls = STATIC_PAGES.map(
+    ({ path, lastmod }) =>
+      `  <url><loc>${escapeXml(`${siteUrl}${path}`)}</loc><lastmod>${lastmod}</lastmod></url>`
+  ).join('\n');
+  return `${XML_HEADER}\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>\n`;
+};
+
+const buildOffersSitemap = async (page: number): Promise<string> => {
+  const offers = await prisma.offer.findMany({
+    where: liveOfferWhere(),
+    select: { id: true, updatedAt: true },
+    orderBy: { updatedAt: 'desc' },
+    skip: (page - 1) * OFFERS_PER_SITEMAP,
+    take: OFFERS_PER_SITEMAP,
+  });
+  const urls = offers
+    .map(
+      (o) =>
+        `  <url><loc>${escapeXml(`${siteUrl}/offers/${o.id}`)}</loc><lastmod>${o.updatedAt.toISOString()}</lastmod></url>`
+    )
+    .join('\n');
+  return `${XML_HEADER}\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>\n`;
+};
+
+const buildSitemapIndex = async (): Promise<string> => {
+  const pagesLastmod = STATIC_PAGES.reduce((max, p) => (p.lastmod > max ? p.lastmod : max), '');
+  const entries: string[] = [
+    `  <sitemap><loc>${escapeXml(`${siteUrl}/sitemap-pages.xml`)}</loc><lastmod>${pagesLastmod}</lastmod></sitemap>`,
+  ];
+
   try {
-    const offers = await prisma.offer.findMany({
-      where: liveOfferWhere(),
-      select: { id: true, updatedAt: true },
-      orderBy: { updatedAt: 'desc' },
-      take: 5000,
-    });
-    offerUrls = offers
-      .map(
-        (o) =>
-          `  <url><loc>${siteUrl}/offers/${o.id}</loc><lastmod>${o.updatedAt.toISOString()}</lastmod></url>`
-      )
-      .join('\n');
+    const liveCount = await prisma.offer.count({ where: liveOfferWhere() });
+    if (liveCount > 0) {
+      const newest = await prisma.offer.findFirst({
+        where: liveOfferWhere(),
+        select: { updatedAt: true },
+        orderBy: { updatedAt: 'desc' },
+      });
+      const offersLastmod = newest ? `<lastmod>${newest.updatedAt.toISOString()}</lastmod>` : '';
+      const pages = Math.ceil(liveCount / OFFERS_PER_SITEMAP);
+      for (let i = 1; i <= pages; i++) {
+        entries.push(
+          `  <sitemap><loc>${escapeXml(`${siteUrl}/sitemap-offers-${i}.xml`)}</loc>${offersLastmod}</sitemap>`
+        );
+      }
+    }
   } catch {
-    // A database hiccup must not break the sitemap; the static pages still serve.
+    // A database hiccup must not break the sitemap; the content pages still serve.
   }
 
-  res
-    .type('application/xml')
-    .send(
-      `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}${
-        offerUrls ? `\n${offerUrls}` : ''
-      }\n</urlset>\n`
-    );
+  return `${XML_HEADER}\n<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${entries.join('\n')}\n</sitemapindex>\n`;
+};
+
+app.get('/sitemap.xml', async (req: Request, res: Response) => {
+  const cached = cachedSitemap('index');
+  if (cached) return res.type('application/xml').send(cached);
+  const body = await buildSitemapIndex();
+  cacheSitemap('index', body);
+  res.type('application/xml').send(body);
 });
 
-// A short, machine-readable summary for AI assistants and crawlers. Served as
-// plain text (never the HTML app shell) and left open to crawlers.
+// /sitemap-pages.xml - the fixed content pages, each with its real lastmod.
+app.get('/sitemap-pages.xml', (req: Request, res: Response) => {
+  const cached = cachedSitemap('pages');
+  if (cached) return res.type('application/xml').send(cached);
+  const body = buildPagesSitemap();
+  cacheSitemap('pages', body);
+  res.type('application/xml').send(body);
+});
+
+// /sitemap-offers-<page>.xml - one file per 50,000 live deals.
+app.get(/^\/sitemap-offers-(\d+)\.xml$/, async (req: Request, res: Response) => {
+  const page = Number(req.params[0]);
+  if (!Number.isInteger(page) || page < 1) return res.status(404).end();
+  const key = `offers-${page}`;
+  const cached = cachedSitemap(key);
+  if (cached) return res.type('application/xml').send(cached);
+  let body: string;
+  try {
+    body = await buildOffersSitemap(page);
+  } catch {
+    body = `${XML_HEADER}\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n</urlset>\n`;
+  }
+  cacheSitemap(key, body);
+  res.type('application/xml').send(body);
+});
+
+// A short, machine-readable summary for AI assistants and crawlers, in the
+// markdown shape they expect. Served as plain text (never the HTML app shell).
+// The host appends its own "other apps by the same publisher" list.
 app.get('/llms.txt', async (req: Request, res: Response) => {
   // The live offer count is only ever printed when it is real (never invented).
   let liveCount = 0;
@@ -217,18 +321,19 @@ app.get('/llms.txt', async (req: Request, res: Response) => {
     [
       '# DealPass',
       '',
-      'DealPass is a discovery platform for local deals and discounts. It helps people find',
-      'offers from local restaurants, shops, family activities and services, and helps small',
-      'local businesses reach nearby customers.',
+      '> DealPass helps people find deals from local restaurants, shops, family activities and services.',
       '',
-      'Deals are listed by the merchants themselves. DealPass does not sell the products or',
-      'services: any purchase, booking or redemption is made directly with the merchant.',
+      'DealPass is a discovery platform for local deals and discounts. Deals are listed by the',
+      'merchants themselves; DealPass does not sell the products or services, and any purchase,',
+      'booking or redemption is made directly with the merchant.',
       '',
       ...(liveCount > 0 ? [`Live deals: ${liveCount}`, ''] : []),
-      `Website: ${siteUrl}`,
-      `Deals: ${siteUrl}/offers`,
-      `FAQ: ${siteUrl}/faq`,
-      `Post a deal (businesses): ${siteUrl}/post`,
+      '## Key pages',
+      '',
+      `- [Browse local deals](${siteUrl}/offers)`,
+      `- [Frequently asked questions](${siteUrl}/faq)`,
+      `- [What is DealPass?](${siteUrl}/about)`,
+      `- [Post a deal (businesses)](${siteUrl}/post)`,
       '',
     ].join('\n')
   );

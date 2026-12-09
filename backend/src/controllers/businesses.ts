@@ -3,6 +3,7 @@ import prisma from '../prisma';
 import { NotFoundError, InternalServerError, BadRequestError, UnauthorizedError, ForbiddenError } from '../utils/errors';
 import { moderateBusinessProfile } from '../utils/aiModerator';
 import { findPossibleDuplicateBusiness } from '../utils/duplicates';
+import { notifyIndexNow } from '../utils/indexnow';
 
 export const createBusiness = async (req: Request, res: Response, next: NextFunction) => {
   const ownerUserId = (req as any).user?.id;
@@ -94,6 +95,11 @@ export const createBusiness = async (req: Request, res: Response, next: NextFunc
         ...newBusiness,
         categoryTags: tags && typeof tags === 'string' ? tags.split(',') : []
     };
+
+    // Only live, indexable business pages are worth pinging (never pending ones).
+    if (businessStatus === 'ACTIVE') {
+        notifyIndexNow(`/biz/${newBusiness.id}`);
+    }
 
     res.status(201).json({
       message: msg,
@@ -211,6 +217,11 @@ export const updateBusiness = async (req: Request, res: Response, next: NextFunc
         ...updatedBusiness,
         categoryTags: tags && typeof tags === 'string' ? tags.split(',') : []
     };
+
+    // Ping IndexNow when the (now live) business page content has changed.
+    if (updatedBusiness.status === 'ACTIVE') {
+        notifyIndexNow(`/biz/${updatedBusiness.id}`);
+    }
 
     res.status(200).json({
       message: 'Business updated successfully.',

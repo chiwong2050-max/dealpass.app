@@ -5,6 +5,7 @@ import { generateQrCodeDataUrl } from '../utils/qrCode';
 import { v4 as uuidv4 } from 'uuid';
 import { moderateOfferContent } from '../utils/aiModerator';
 import { buildVocabulary, correctQuery } from '../utils/fuzzy';
+import { notifyIndexNow } from '../utils/indexnow';
 
 // Define status constants to avoid runtime enum issues
 const STATUS_ACTIVE = 'ACTIVE';
@@ -120,6 +121,15 @@ export const createOffer = async (req: Request, res: Response, next: NextFunctio
         retargetingCount = await processRetargeting(business.id, finalTitle, publicUrlSlug);
     }
 
+    // Tell IndexNow about the new public page, but only when it is genuinely
+    // live and indexable (never for drafts, pending moderation or noindex pages).
+    if (offerStatus === STATUS_ACTIVE) {
+        const now = new Date();
+        if (new Date(validFrom) <= now && new Date(validTo) >= now) {
+            notifyIndexNow(`/offers/${newOffer.id}`);
+        }
+    }
+
     res.status(201).json({ 
         message: offerStatus === 'DRAFT' ? 'Draft saved.' : 'Offer published!', 
         offer: updatedOffer, 
@@ -159,6 +169,14 @@ export const updateOffer = async (req: Request, res: Response, next: NextFunctio
              await prisma.offer.update({ where: { id }, data: { publicUrlSlug: slug } as any });
         }
         retargetingCount = await processRetargeting(offer.businessId, updated.title, slug);
+    }
+
+    // Notify IndexNow when the public page is (still) live and indexable.
+    if (updated.status === STATUS_ACTIVE) {
+        const now = new Date();
+        if (updated.validFrom.getTime() <= now.getTime() && updated.validTo.getTime() >= now.getTime()) {
+            notifyIndexNow(`/offers/${updated.id}`);
+        }
     }
 
     res.json({ 
