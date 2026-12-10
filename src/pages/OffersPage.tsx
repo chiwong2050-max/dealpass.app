@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import api from '@/services/api';
 import { Offer } from '@/types';
 import OfferCard from '@/components/OfferCard';
-import { Loader2, Search, SlidersHorizontal, Utensils, Sparkles, Wrench, Palmtree, Dumbbell, Ticket, MapPin, Navigation, ArrowDownUp, CalendarCheck, Share2 } from 'lucide-react';
+import { Loader2, Search, Utensils, Sparkles, Wrench, Palmtree, Dumbbell, Ticket, MapPin, Navigation, CalendarCheck, Share2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
@@ -14,26 +14,34 @@ import { useAuth } from '@/hooks/useAuth';
 import { useRegion } from '@/contexts/RegionContext';
 import { detectCityFromTimezone } from '@/config/regions';
 
+const PAGE_SIZE = 12;
+
 const OffersPage = () => {
   const { user } = useAuth();
   const { countryCode, city } = useRegion();
   const [searchParams] = useSearchParams();
   const initialCity = searchParams.get('location') || searchParams.get('city') || '';
-  
+
   const [offers, setOffers] = useState<Offer[]>([]);
+  const [total, setTotal] = useState(0);
+  const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [activeCategory, setActiveCategory] = useState<string>('All');
   const [searchHint, setSearchHint] = useState<{ original: string; corrected: string; message: string } | null>(null);
-  
+
   // Search States
   const [searchTerm, setSearchTerm] = useState('');
   const [locationTerm, setLocationTerm] = useState(initialCity || city || '');
   const [geoLoading, setGeoLoading] = useState(false);
   const [sortBy, setSortBy] = useState('newest');
-  
+
   // New Filter
   const [validToday, setValidToday] = useState(false);
+
+  // Real city values seen in live offers, offered as type-ahead choices so a
+  // visitor can pick a suburb rather than rely on their current location.
+  const [knownCities, setKnownCities] = useState<string[]>([]);
 
   const categories = [
       { id: 'All', label: 'All Deals', icon: null },
@@ -45,13 +53,13 @@ const OffersPage = () => {
       { id: 'Fun', label: 'Fun', icon: <Ticket className="w-4 h-4 mr-1" /> },
   ];
 
-  const fetchOffers = async () => {
+  const fetchOffers = async (targetPage = page) => {
     try {
       setLoading(true);
       setError(null);
       let url = '/offers';
       const params = new URLSearchParams();
-      
+
       const currentLoc = locationTerm;
       const currentSort = sortBy;
 
@@ -66,13 +74,15 @@ const OffersPage = () => {
           };
           params.append('category', tagMap[activeCategory] || activeCategory);
       }
-      
+
       if (searchTerm) params.append('keyword', searchTerm);
       if (currentLoc) params.append('city', currentLoc);
       // Restrict results to the visitor's selected country.
       if (countryCode && countryCode !== 'OTHER') params.append('country', countryCode);
       if (currentSort) params.append('sort', currentSort);
-      
+      params.append('page', String(targetPage));
+      params.append('limit', String(PAGE_SIZE));
+
       // Calculate current day short name (Mon, Tue, etc.)
       if (validToday) {
           const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -84,8 +94,18 @@ const OffersPage = () => {
       if (queryString) url += `?${queryString}`;
 
       const response = await api.get(url);
-      setOffers(response.data.offers);
+      const nextOffers: Offer[] = response.data.offers || [];
+      setOffers(nextOffers);
+      setTotal(typeof response.data.total === 'number' ? response.data.total : nextOffers.length);
       setSearchHint(response.data.searchHint || null);
+
+      // Remember the real city values we have seen so the picker fills up.
+      const seen = nextOffers
+        .map((o) => o.city || o.business?.city)
+        .filter((value): value is string => Boolean(value));
+      if (seen.length) {
+        setKnownCities((prev) => Array.from(new Set([...prev, ...seen])).sort());
+      }
     } catch (err: any) {
       console.error('Failed to fetch offers:', err);
       if (err.response?.status !== 404) {
@@ -94,6 +114,7 @@ const OffersPage = () => {
          toast.error(errorMessage);
       } else {
          setOffers([]);
+         setTotal(0);
       }
     } finally {
       setLoading(false);
@@ -107,30 +128,37 @@ const OffersPage = () => {
   }, [user]);
 
   useEffect(() => {
-      fetchOffers();
-  }, [activeCategory, sortBy, validToday, countryCode]); // Re-fetch when these change
+      fetchOffers(page);
+  }, [activeCategory, sortBy, validToday, countryCode, page]); // Re-fetch when these change
 
   const handleSearch = (e: React.FormEvent) => {
       e.preventDefault();
-      fetchOffers();
+      setPage(1);
+      fetchOffers(1);
+  };
+
+  const changeCategory = (id: string) => {
+      setActiveCategory(id);
+      setPage(1);
   };
 
   const clearFilters = () => {
-      setActiveCategory('All'); 
-      setSearchTerm(''); 
+      setActiveCategory('All');
+      setSearchTerm('');
       setLocationTerm('');
       setSortBy('newest');
       setValidToday(false);
-      window.location.href = '/offers'; 
+      setPage(1);
+      fetchOffers(1);
   };
 
   // Encourage a visitor to invite a local business to DealPass. Uses the native
   // Web Share API where available and falls back to copying the link.
   const handleTellBusiness = async () => {
-    const url = `${window.location.origin}/create-business`;
+    const url = `${window.location.origin}/for-businesses`;
     const shareData = {
       title: 'DealPass',
-      text: 'DealPass helps local businesses win new customers with free deals. List yours free!',
+      text: 'DealPass helps local businesses post a deal for free. Post your first deal here:',
       url,
     };
     try {
@@ -160,8 +188,8 @@ const OffersPage = () => {
                 const detectedCity = city || detectCityFromTimezone();
                 setLocationTerm(detectedCity);
                 toast.success(`Located: ${detectedCity}`);
-                // Will trigger fetch via locationTerm effect if I had one, but manual trigger here is safer
-                setTimeout(() => document.getElementById('search-btn')?.click(), 100);
+                setPage(1);
+                setTimeout(() => fetchOffers(1), 50);
             } catch (err) {
                 toast.error("Failed to get location");
             } finally {
@@ -175,59 +203,71 @@ const OffersPage = () => {
     );
   };
 
+  const pageCount = Math.max(1, Math.ceil(total / PAGE_SIZE));
+
   return (
     <div className="container mx-auto p-4 min-h-screen bg-gray-50 dark:bg-gray-900">
       <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center mb-6 gap-4">
         <div>
             <h1 className="text-3xl font-bold text-gray-900 dark:text-white">Local deals near you</h1>
-            <p className="text-sm text-gray-500">Type a suburb or postcode and pick from the list.</p>
+            <p className="text-sm text-gray-500">Type a suburb or postcode and pick from the list, or tap Near me.</p>
         </div>
-        
+
         <form onSubmit={handleSearch} className="flex flex-col sm:flex-row w-full lg:w-auto gap-2 items-center">
             <div className="relative w-full sm:w-48">
                 <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
-                <Input 
-                    placeholder="Search keywords..." 
+                <Input
+                    placeholder="Search keywords..."
                     className="pl-9 bg-white"
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}
+                    aria-label="Search keywords"
                 />
             </div>
-            
+
             <div className="relative w-full sm:w-40 flex gap-1">
                 <div className="relative flex-grow">
                     <MapPin className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
-                    <Input 
-                        placeholder="City" 
+                    <Input
+                        placeholder="Suburb or postcode"
                         className="pl-9 bg-white"
+                        list="known-cities"
                         value={locationTerm}
                         onChange={(e) => setLocationTerm(e.target.value)}
+                        aria-label="Suburb or postcode"
                     />
+                    <datalist id="known-cities">
+                        {knownCities.map((c) => (
+                            <option key={c} value={c} />
+                        ))}
+                    </datalist>
                 </div>
-                <Button 
-                    type="button" 
-                    variant="outline" 
-                    size="icon" 
-                    className="flex-shrink-0" 
+                <Button
+                    type="button"
+                    variant="outline"
+                    size="icon"
+                    className="flex-shrink-0"
                     onClick={handleNearMe}
                     disabled={geoLoading}
+                    aria-label="Use my current location"
+                    title="Near me"
                 >
                    {geoLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Navigation className="h-4 w-4 text-blue-600" />}
                 </Button>
             </div>
 
-            <Select value={sortBy} onValueChange={setSortBy}>
+            <Select value={sortBy} onValueChange={(value) => { setSortBy(value); setPage(1); }}>
               <SelectTrigger className="w-full sm:w-36 bg-white">
                 <SelectValue placeholder="Sort by" />
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="newest">Newest</SelectItem>
-                <SelectItem value="popular">Popular</SelectItem>
+                <SelectItem value="az">A to Z</SelectItem>
                 <SelectItem value="ending_soon">Ending Soon</SelectItem>
               </SelectContent>
             </Select>
 
-            <Button type="submit" id="search-btn" className="w-full sm:w-auto">Search</Button>
+            <Button type="submit" id="search-btn" data-umami-event="Find deals near me" className="w-full sm:w-auto">Search</Button>
         </form>
       </div>
 
@@ -237,11 +277,11 @@ const OffersPage = () => {
               {categories.map((cat) => (
                   <button
                     key={cat.id}
-                    onClick={() => setActiveCategory(cat.id)}
+                    onClick={() => changeCategory(cat.id)}
                     className={`
                         flex items-center px-4 py-2 rounded-full text-sm font-medium whitespace-nowrap transition-colors
-                        ${activeCategory === cat.id 
-                            ? 'bg-primary text-white shadow-md' 
+                        ${activeCategory === cat.id
+                            ? 'bg-primary text-white shadow-md'
                             : 'bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:bg-gray-100 border'}
                     `}
                   >
@@ -253,12 +293,18 @@ const OffersPage = () => {
 
           {/* Valid Today Toggle */}
           <div className="flex items-center space-x-2 bg-white dark:bg-gray-800 px-4 py-2 rounded-full border shadow-sm flex-shrink-0">
-              <Switch id="valid-today" checked={validToday} onCheckedChange={setValidToday} />
+              <Switch id="valid-today" checked={validToday} onCheckedChange={(checked) => { setValidToday(checked); setPage(1); }} />
               <Label htmlFor="valid-today" className="cursor-pointer flex items-center gap-1.5 text-sm font-medium">
                   <CalendarCheck className="w-4 h-4 text-green-600" /> Valid Today
               </Label>
           </div>
       </div>
+
+      {!loading && total > 0 && (
+        <p className="mb-4 text-sm text-gray-600 dark:text-gray-300">
+          {total} {total === 1 ? 'deal' : 'deals'}{locationTerm ? ` in ${locationTerm}` : ''} found.
+        </p>
+      )}
 
       {!loading && searchHint && offers.length > 0 && (
         <div className="mb-4 text-sm text-gray-500 dark:text-gray-400">
@@ -266,7 +312,7 @@ const OffersPage = () => {
           <button
             type="button"
             className="underline hover:text-gray-700 dark:hover:text-gray-200"
-            onClick={() => { setSearchTerm(searchHint.original); }}
+            onClick={() => { setSearchTerm(searchHint.original); setPage(1); fetchOffers(1); }}
           >
             Search instead for &ldquo;{searchHint.original}&rdquo;
           </button>
@@ -284,14 +330,21 @@ const OffersPage = () => {
          </div>
       ) : offers.length === 0 ? (
         <div className="text-center py-20 max-w-lg mx-auto">
-          <p className="text-2xl font-bold text-gray-900 dark:text-white mb-2">No deals in your area yet.</p>
-          <p className="text-lg text-gray-500 mb-6">Are you a local business? Post your first deal free.</p>
+          <p className="text-2xl font-bold text-gray-900 dark:text-white mb-2">No deals here yet.</p>
+          <p className="text-lg text-gray-500 mb-2">
+            We only list real deals posted by local businesses - we never show placeholder deals.
+          </p>
+          <p className="text-gray-500 mb-6">
+            Know a business that should be here? Send them this link.
+          </p>
           <div className="flex flex-col sm:flex-row gap-3 justify-center">
-            <Button asChild size="lg" className="h-14 px-8 text-lg font-bold">
-              <Link to="/create-business">List your business free</Link>
-            </Button>
+            <a href="/post">
+              <Button data-umami-event="Post a deal" size="lg" className="h-14 px-8 text-lg font-bold w-full sm:w-auto">
+                Post a deal
+              </Button>
+            </a>
             <Button variant="outline" size="lg" className="h-14 px-6" onClick={handleTellBusiness}>
-              <Share2 className="w-5 h-5 mr-2" /> Tell a local business about DealPass
+              <Share2 className="w-5 h-5 mr-2" /> Send them this link
             </Button>
           </div>
           <Button variant="link" onClick={clearFilters} className="mt-4">
@@ -305,6 +358,38 @@ const OffersPage = () => {
                 <OfferCard key={offer.id} offer={offer} />
             ))}
             </div>
+
+            {pageCount > 1 && (
+              <nav className="flex flex-wrap items-center justify-center gap-2 mt-8" aria-label="Results pages">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={page <= 1}
+                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                >
+                  Previous
+                </Button>
+                {Array.from({ length: pageCount }, (_, i) => i + 1).map((number) => (
+                  <Button
+                    key={number}
+                    variant={number === page ? 'default' : 'outline'}
+                    size="sm"
+                    onClick={() => setPage(number)}
+                    aria-current={number === page ? 'page' : undefined}
+                  >
+                    {number}
+                  </Button>
+                ))}
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={page >= pageCount}
+                  onClick={() => setPage((p) => Math.min(pageCount, p + 1))}
+                >
+                  Next
+                </Button>
+              </nav>
+            )}
         </>
       )}
     </div>

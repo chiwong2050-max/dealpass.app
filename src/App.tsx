@@ -43,6 +43,9 @@ const Terms = lazy(() => import("./pages/Terms"));
 const Privacy = lazy(() => import("./pages/Privacy"));
 const Contact = lazy(() => import("./pages/Contact"));
 const Faq = lazy(() => import("./pages/Faq"));
+const HowItWorks = lazy(() => import("./pages/HowItWorks"));
+const ForBusinesses = lazy(() => import("./pages/ForBusinesses"));
+const CounterCard = lazy(() => import("./pages/CounterCard"));
 const ShareList = lazy(() => import("./pages/ShareList"));
 
 const queryClient = new QueryClient();
@@ -70,6 +73,9 @@ const AppContent = () => {
           <Route path="/privacy" element={<Privacy />} />
           <Route path="/contact" element={<Contact />} />
           <Route path="/faq" element={<Faq />} />
+          <Route path="/how-it-works" element={<HowItWorks />} />
+          <Route path="/for-businesses" element={<ForBusinesses />} />
+          <Route path="/for-businesses/counter-card" element={<CounterCard />} />
           <Route path="/my-list" element={<ShareList />} />
           <Route path="/agent-program" element={<AgentProgram />} />
           <Route path="/login" element={<Login />} />

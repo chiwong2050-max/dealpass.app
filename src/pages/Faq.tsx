@@ -22,6 +22,31 @@ const FAQ_ITEMS: Array<{ question: string; answer: string }> = [
       'No. DealPass is a discovery platform. Deals are listed by the merchants themselves, and any purchase, booking or redemption is made directly with the merchant. DealPass does not sell the products or services.',
   },
   {
+    question: 'How much does it cost a business to post a deal?',
+    answer:
+      'Posting a deal is free today. We are not charging businesses to list right now. If that ever changes we will say so plainly on this site before any charge applies.',
+  },
+  {
+    question: 'How does the review work when a business posts a deal?',
+    answer:
+      'Every deal is checked by a person before it goes live. We keep listings family-safe and honest, so most reviews are quick. A deal only appears on the site once it has been approved.',
+  },
+  {
+    question: 'What does a DealPass pass look like?',
+    answer:
+      'A pass is a coupon code with a QR code, shown on your phone. It carries the deal details, the dates it is valid and any conditions, so the business can check it at the counter in seconds.',
+  },
+  {
+    question: 'How does redemption work?',
+    answer:
+      'Open the deal and show the coupon or QR code when you pay. The business applies the discount and you pay them directly. DealPass does not take a payment and is not part of the sale.',
+  },
+  {
+    question: 'Does DealPass use my current location?',
+    answer:
+      'No. You can always type a suburb or postcode and pick from a list. The "Near me" option only uses your device location if you tap it, and it is never the only way to search.',
+  },
+  {
     question: 'How do I report a problem with a deal?',
     answer:
       'Open the deal and tap "Report a problem". Choose a reason such as the deal has ended, the price or details look wrong, or it is a duplicate, and add an optional note. We review every report by hand and nothing changes until we have checked it.',
@@ -29,12 +54,12 @@ const FAQ_ITEMS: Array<{ question: string; answer: string }> = [
   {
     question: 'Can I save deals for later?',
     answer:
-      'Yes. Tap "Save" on any deal to keep it in My list. Your saved deals are kept on your own device only, so no account is needed, and you can share the list or remove items at any time.',
+      'Yes. Tap "Save" on any deal to keep it in My list. Your saved deals are kept on your own device only, so no account is needed, and you can remove items at any time.',
   },
   {
     question: 'How can I support DealPass?',
     answer:
-      'You can support DealPass by sharing deals with friends and family, telling a local business about us, or buying us a coffee from the link in the footer. Thank you for helping local businesses.',
+      'You can support DealPass by sharing deals with friends and family, or by telling a local business about us. Thank you for helping local businesses.',
   },
 ];
 

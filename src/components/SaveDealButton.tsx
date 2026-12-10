@@ -39,6 +39,7 @@ const SaveDealButton: React.FC<SaveDealButtonProps> = ({ deal, className }) => {
       onClick={handleClick}
       className={className}
       aria-pressed={saved}
+      data-umami-event="Save deal"
     >
       {saved ? (
         <BookmarkCheck className="mr-2 h-4 w-4" />

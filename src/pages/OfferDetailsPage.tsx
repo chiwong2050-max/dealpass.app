@@ -1,8 +1,8 @@
 import React, { useEffect, useState } from 'react';
-import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
+import { useParams, useNavigate, useSearchParams, Link } from 'react-router-dom';
 import api from '@/services/api';
 import { Offer, UnlockedOffer } from '@/types';
-import { Loader2, DollarSign, Clock, Tag, MapPin, Phone, Mail, Globe, Star, Info, Lock, CalendarDays, Users, ThumbsUp, Baby, Gift, Coins, Footprints, AlertTriangle, Hourglass, CheckCircle2 } from 'lucide-react';
+import { Loader2, DollarSign, Clock, Tag, MapPin, Phone, Mail, Globe, Info, Lock, CalendarDays, Users, ThumbsUp, Baby, Gift, Coins, Footprints, AlertTriangle, Hourglass, CheckCircle2, Ticket } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -16,6 +16,7 @@ import { Badge } from '@/components/ui/badge';
 import { extractIdFromSlug } from '@/utils/slugs';
 import CreditExplainer from '@/components/CreditExplainer';
 import SaveDealButton from '@/components/SaveDealButton';
+import ShareDealButton from '@/components/ShareDealButton';
 import ReportProblemPanel from '@/components/ReportProblemPanel';
 import { useRegion } from '@/contexts/RegionContext';
 
@@ -234,14 +235,9 @@ const OfferDetailsPage = () => {
   const isFamilyFriendly = categories.some(c => ['kids', 'family', 'fun', 'park'].includes(c.toLowerCase()));
   const estimatedValue = offer.creditCost > 0 ? offer.creditCost * 2 : 10; 
 
-  // Mock Reviews
-  const reviews = [
-      { user: "Sarah J.", rating: 5, comment: "Amazing deal! The staff were so lovely.", date: "2 days ago" },
-      { user: "Mike T.", rating: 4, comment: "Easy to redeem. Food was great.", date: "1 week ago" }
-  ];
-
-  // Map Link
-  const mapLink = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${offer.business?.address}, ${offer.business?.city}`)}`;
+  // Map Link - free OpenStreetMap (no paid Google Maps at runtime).
+  const mapQuery = `${offer.business?.address || ''} ${offer.business?.city || ''}`.trim();
+  const mapLink = `https://www.openstreetmap.org/search?query=${encodeURIComponent(mapQuery)}`;
 
   return (
     <div className="container mx-auto p-4 min-h-screen bg-gray-100 dark:bg-gray-900">
@@ -276,6 +272,17 @@ const OfferDetailsPage = () => {
                 imageUrl: offer.imageUrl || undefined,
               }}
             />
+            <ShareDealButton
+              url={`${window.location.origin}${offer.publicUrlSlug ? `/deal/${offer.publicUrlSlug}` : `/offers/${offer.id}`}`}
+              title={offer.title}
+            />
+            {isValid && (
+              <Button asChild variant="outline" data-umami-event="Show pass">
+                <Link to="/my-coupons">
+                  <Ticket className="mr-2 h-4 w-4" /> Show pass
+                </Link>
+              </Button>
+            )}
             {callablePhone && (
               <Button asChild variant="outline">
                 <a href={`tel:${callablePhone}`}>
@@ -355,11 +362,6 @@ const OfferDetailsPage = () => {
               <Separator />
               <div>
                 <h3 className="text-2xl font-bold mb-3">About {offer.business.tradingName}</h3>
-                <div className="flex items-center mb-4 text-yellow-500">
-                    <Star className="h-5 w-5 fill-current" />
-                    <span className="ml-1 font-bold text-black dark:text-white">{offer.business.avgStarRating || 'New'}</span>
-                    <span className="ml-2 text-sm text-gray-500">({offer.business.totalReviews || 0} reviews)</span>
-                </div>
 
                 <p className="text-gray-700 dark:text-gray-300 leading-relaxed mb-4">{offer.business.description}</p>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-base">
@@ -382,31 +384,6 @@ const OfferDetailsPage = () => {
             </>
           )}
           
-          <Separator />
-          
-          {/* Reviews Section */}
-          <div>
-            <h3 className="text-2xl font-bold mb-4">Customer Reviews</h3>
-            {offer.business?.totalReviews === 0 ? (
-                <p className="text-gray-500 italic">No reviews yet. Be the first to visit!</p>
-            ) : (
-                <div className="space-y-4">
-                    {reviews.map((review, idx) => (
-                        <div key={idx} className="bg-gray-50 dark:bg-gray-800 p-4 rounded-lg">
-                            <div className="flex justify-between items-start mb-2">
-                                <span className="font-semibold">{review.user}</span>
-                                <div className="flex text-yellow-400">
-                                    {[...Array(review.rating)].map((_, i) => <Star key={i} className="h-4 w-4 fill-current" />)}
-                                </div>
-                            </div>
-                            <p className="text-gray-600 dark:text-gray-300 text-sm mb-2">{review.comment}</p>
-                            <span className="text-xs text-gray-400">{review.date}</span>
-                        </div>
-                    ))}
-                </div>
-            )}
-          </div>
-
           <Separator />
 
           <div className="flex flex-col items-center mt-6 space-y-3">

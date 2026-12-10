@@ -247,6 +247,7 @@ export const listOffers = async (req: Request, res: Response, next: NextFunction
     let orderBy: any = { createdAt: 'desc' };
     if (sort === 'popular') orderBy = { unlockCount: 'desc' };
     if (sort === 'ending_soon') orderBy = { validTo: 'asc' };
+    if (sort === 'az') orderBy = { title: 'asc' };
 
     const keywordTerm = typeof keyword === 'string' ? keyword.trim() : '';
 

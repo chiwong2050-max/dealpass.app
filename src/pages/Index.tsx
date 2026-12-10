@@ -1,9 +1,11 @@
 import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
 import { Link } from "react-router-dom";
-import { Store, TrendingUp, CheckCircle2 } from "lucide-react";
+import { Store, ShoppingBag, CheckCircle2 } from "lucide-react";
 import Footer from "@/components/Footer";
 
+// The home page leads with the business side, because DealPass only works when
+// local businesses post deals. The shopper entry is the secondary button.
 const Index = () => {
   const { isAuthenticated } = useAuth();
 
@@ -11,22 +13,95 @@ const Index = () => {
     <div className="min-h-screen bg-white dark:bg-gray-900">
 
       <main className="px-4 space-y-12 pb-8">
-          
-          {/* 2. MAIN HERO ACTION */}
-          <div className="text-center pt-8 space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-700">
+
+          {/* 1. BUSINESS HERO - one solid main button (Post a deal) */}
+          <div className="text-center pt-8 space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-700 max-w-2xl mx-auto">
+              <div className="flex items-center justify-center gap-2 text-blue-600 dark:text-blue-400 font-bold uppercase tracking-wider text-sm">
+                  <Store className="w-4 h-4" /> For local business
+              </div>
               <h1 className="text-4xl md:text-5xl font-extrabold text-gray-900 dark:text-white leading-tight tracking-tight">
-                  Local deals from businesses near you
+                  Post your first deal free
               </h1>
               <p className="text-xl text-gray-500 max-w-xl mx-auto leading-relaxed">
-                  DealPass shows offers posted by local businesses near you. Shoppers save a deal and redeem it on their phone.
-                  DealPass does not sell anything - you pay the business directly.
+                  Local businesses post a deal on DealPass for free. We review it, it goes live, and
+                  customers show a pass on their phone. DealPass does not sell anything - you pay the
+                  business directly.
               </p>
-              
-              <Link to="/offers">
-                  <Button className="w-full max-w-sm h-14 text-xl font-bold shadow-xl shadow-blue-200 dark:shadow-none rounded-full bg-blue-600 hover:bg-blue-700 transition-transform active:scale-95">
-                      Find Deals Near Me
-                  </Button>
-              </Link>
+
+              <div className="flex flex-col items-center gap-3 pt-2">
+                  <Link to="/post" className="w-full max-w-sm">
+                      <Button
+                          data-umami-event="Post a deal"
+                          className="w-full h-14 text-xl font-bold shadow-xl shadow-blue-200 dark:shadow-none rounded-full bg-blue-600 hover:bg-blue-700 transition-transform active:scale-95"
+                      >
+                          Post a deal
+                      </Button>
+                  </Link>
+                  <Link to="/offers" className="w-full max-w-sm">
+                      <Button
+                          data-umami-event="Find deals near me"
+                          variant="outline"
+                          className="w-full h-12 text-lg font-semibold rounded-full border-2"
+                      >
+                          Find deals near me
+                      </Button>
+                  </Link>
+              </div>
+          </div>
+
+          {/* 2. PLAIN STEPS - businesses and shoppers side by side */}
+          <div className="grid md:grid-cols-2 gap-6 max-w-4xl mx-auto">
+              <div className="bg-gray-50 dark:bg-gray-800 rounded-2xl p-8">
+                  <h2 className="text-2xl font-bold mb-6">For businesses</h2>
+                  <ol className="space-y-4">
+                      <li className="flex items-start gap-3">
+                          <span className="w-8 h-8 shrink-0 bg-white dark:bg-gray-700 rounded-full flex items-center justify-center font-bold shadow-sm">1</span>
+                          <span><strong>Post a deal</strong> - free today.</span>
+                      </li>
+                      <li className="flex items-start gap-3">
+                          <span className="w-8 h-8 shrink-0 bg-white dark:bg-gray-700 rounded-full flex items-center justify-center font-bold shadow-sm">2</span>
+                          <span><strong>We review it</strong> by hand.</span>
+                      </li>
+                      <li className="flex items-start gap-3">
+                          <span className="w-8 h-8 shrink-0 bg-white dark:bg-gray-700 rounded-full flex items-center justify-center font-bold shadow-sm">3</span>
+                          <span><strong>It goes live</strong> on DealPass.</span>
+                      </li>
+                      <li className="flex items-start gap-3">
+                          <span className="w-8 h-8 shrink-0 bg-white dark:bg-gray-700 rounded-full flex items-center justify-center font-bold shadow-sm">4</span>
+                          <span><strong>Customers show the pass</strong> at your counter.</span>
+                      </li>
+                  </ol>
+                  <Link to="/post" className="inline-block mt-6">
+                      <Button data-umami-event="Post a deal" className="font-bold">
+                          Post a deal
+                      </Button>
+                  </Link>
+              </div>
+
+              <div className="bg-gray-50 dark:bg-gray-800 rounded-2xl p-8">
+                  <h2 className="text-2xl font-bold mb-6 flex items-center gap-2">
+                      <ShoppingBag className="w-6 h-6" /> For shoppers
+                  </h2>
+                  <ol className="space-y-4">
+                      <li className="flex items-start gap-3">
+                          <span className="w-8 h-8 shrink-0 bg-white dark:bg-gray-700 rounded-full flex items-center justify-center font-bold shadow-sm">1</span>
+                          <span><strong>Find deals near you</strong> by suburb or postcode.</span>
+                      </li>
+                      <li className="flex items-start gap-3">
+                          <span className="w-8 h-8 shrink-0 bg-white dark:bg-gray-700 rounded-full flex items-center justify-center font-bold shadow-sm">2</span>
+                          <span><strong>Save the deal</strong> to your pass.</span>
+                      </li>
+                      <li className="flex items-start gap-3">
+                          <span className="w-8 h-8 shrink-0 bg-white dark:bg-gray-700 rounded-full flex items-center justify-center font-bold shadow-sm">3</span>
+                          <span><strong>Show it</strong> at the business when you pay.</span>
+                      </li>
+                  </ol>
+                  <Link to="/offers" className="inline-block mt-6">
+                      <Button data-umami-event="Find deals near me" variant="outline" className="font-semibold border-2">
+                          Find deals near me
+                      </Button>
+                  </Link>
+              </div>
           </div>
 
           {/* 3. CATEGORY PILLS (Big Touch Targets) */}
@@ -49,76 +124,53 @@ const Index = () => {
               </Link>
           </div>
 
-          {/* 4. VALUE PROP */}
-          <div className="bg-gray-50 dark:bg-gray-800 rounded-2xl p-8 max-w-4xl mx-auto">
-              <h2 className="text-2xl font-bold mb-6 text-center">How it works</h2>
-              <div className="grid md:grid-cols-3 gap-8">
-                  <div className="text-center space-y-2">
-                      <div className="w-12 h-12 bg-white dark:bg-gray-700 rounded-full flex items-center justify-center text-xl shadow-sm mx-auto">1</div>
-                      <h3 className="font-bold">Browse</h3>
-                      <p className="text-sm text-gray-500">Find exclusive local offers.</p>
-                  </div>
-                  <div className="text-center space-y-2">
-                      <div className="w-12 h-12 bg-white dark:bg-gray-700 rounded-full flex items-center justify-center text-xl shadow-sm mx-auto">2</div>
-                      <h3 className="font-bold">Unlock</h3>
-                      <p className="text-sm text-gray-500">Use free credits to reveal the code.</p>
-                  </div>
-                  <div className="text-center space-y-2">
-                      <div className="w-12 h-12 bg-white dark:bg-gray-700 rounded-full flex items-center justify-center text-xl shadow-sm mx-auto">3</div>
-                      <h3 className="font-bold">Redeem</h3>
-                      <p className="text-sm text-gray-500">Show phone at venue to save.</p>
-                  </div>
-              </div>
-          </div>
-
-          {/* 5. BUSINESS PARTNER SECTION */}
+          {/* 4. BUSINESS PARTNER SECTION */}
           <section className="bg-gray-900 dark:bg-black text-white rounded-3xl p-8 md:p-12 max-w-5xl mx-auto relative overflow-hidden">
-              {/* Background Decoration */}
               <div className="absolute top-0 right-0 w-64 h-64 bg-blue-500/20 rounded-full blur-3xl -mr-16 -mt-16 pointer-events-none"></div>
-              
+
               <div className="relative z-10 flex flex-col md:flex-row items-center justify-between gap-8">
                   <div className="space-y-4 max-w-md">
                       <div className="flex items-center gap-2 text-blue-400 font-bold uppercase tracking-wider text-sm">
                           <Store className="w-4 h-4" /> For Local Business
                       </div>
-                      <h2 className="text-3xl md:text-4xl font-bold">Fill your empty tables.</h2>
+                      <h2 className="text-3xl md:text-4xl font-bold">Fill your quiet times.</h2>
                       <p className="text-gray-400 text-lg">
-                          Stop paying for clicks. List exclusive offers for off-peak times and only give discounts to customers who actually walk in.
+                          Post a deal for your off-peak times. Customers redeem it on their phone at your
+                          counter, and you pay nothing to list today.
                       </p>
                       <ul className="space-y-3 pt-2">
                           <li className="flex items-center gap-3 text-gray-200">
-                              <CheckCircle2 className="w-5 h-5 text-green-400 flex-shrink-0" /> Free to list
+                              <CheckCircle2 className="w-5 h-5 text-green-400 flex-shrink-0" /> Free to list today
                           </li>
                           <li className="flex items-center gap-3 text-gray-200">
-                              <CheckCircle2 className="w-5 h-5 text-green-400 flex-shrink-0" /> New customers
+                              <CheckCircle2 className="w-5 h-5 text-green-400 flex-shrink-0" /> Every deal reviewed by hand
                           </li>
                           <li className="flex items-center gap-3 text-gray-200">
                               <CheckCircle2 className="w-5 h-5 text-green-400 flex-shrink-0" /> Simple QR redemption
                           </li>
                       </ul>
                       <div className="flex flex-col sm:flex-row gap-4 pt-2">
-                          <Link to="/create-business">
-                              <Button size="lg" className="bg-white text-gray-900 hover:bg-gray-100 font-bold w-full sm:w-auto">
-                                  List your business free
+                          <Link to="/post">
+                              <Button data-umami-event="Post a deal" size="lg" className="bg-white text-gray-900 hover:bg-gray-100 font-bold w-full sm:w-auto">
+                                  Post a deal
                               </Button>
                           </Link>
-                          <Link to="/partner-resources">
+                          <Link to="/how-it-works">
                               <Button variant="outline" size="lg" className="border-gray-700 hover:bg-gray-800 text-white w-full sm:w-auto">
-                                  Read Guide
+                                  How it works
                               </Button>
                           </Link>
                       </div>
                   </div>
-                  
-                  {/* Visual Aid */}
+
                   <div className="bg-gray-800 p-6 rounded-xl border border-gray-700 shadow-2xl transform rotate-3 hover:rotate-0 transition-transform duration-500">
                       <div className="flex items-center gap-4 mb-4 border-b border-gray-700 pb-4">
                           <div className="w-12 h-12 bg-green-500/20 rounded-full flex items-center justify-center">
-                              <TrendingUp className="w-6 h-6 text-green-500" />
+                              <Store className="w-6 h-6 text-green-500" />
                           </div>
                           <div>
-                              <p className="font-bold text-lg">12 New Customers</p>
-                              <p className="text-sm text-gray-400">This Tuesday (Quiet Night)</p>
+                              <p className="font-bold text-lg">Your first deal</p>
+                              <p className="text-sm text-gray-400">Post it free today</p>
                           </div>
                       </div>
                       <div className="space-y-2">
@@ -129,8 +181,17 @@ const Index = () => {
               </div>
           </section>
 
+          {/* 5. HELPFUL LINKS */}
+          <div className="flex flex-wrap justify-center gap-x-6 gap-y-2 text-gray-600 dark:text-gray-300 max-w-3xl mx-auto">
+              <Link to="/how-it-works" className="hover:text-blue-600 font-medium">How it works</Link>
+              <Link to="/for-businesses" className="hover:text-blue-600 font-medium">For businesses</Link>
+              <Link to="/post" className="hover:text-blue-600 font-medium">Post a deal</Link>
+              <Link to="/faq" className="hover:text-blue-600 font-medium">FAQ</Link>
+              <Link to="/about" className="hover:text-blue-600 font-medium">About</Link>
+          </div>
+
           {!isAuthenticated && (
-              <div className="text-center pt-8">
+              <div className="text-center pt-4">
                   <p className="text-gray-500 mb-4">Join locals saving money near you.</p>
                   <Link to="/signup">
                       <Button variant="outline" className="w-full max-w-xs h-12 text-lg border-2">Create Free Account</Button>
@@ -139,7 +200,7 @@ const Index = () => {
           )}
 
       </main>
-      
+
       <Footer />
     </div>
   );
