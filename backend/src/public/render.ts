@@ -5,6 +5,8 @@
 // tiny (target: well under 50 KB) so they load fast on a phone. The "Save to my
 // pass" button is a normal link that boots the SPA on demand.
 
+import { pageNoindex } from './indexing';
+
 const SITE_NAME = 'DealPass';
 
 /** Escape a value for safe interpolation into HTML text or attribute context. */
@@ -29,6 +31,11 @@ export interface PageMeta {
   noindex: boolean;
   /** Optional JSON-LD string, embedded on this page only (e.g. FAQPage). */
   jsonLd?: string;
+  /**
+   * Optional hreflang alternates. Only real, finished translations are listed,
+   * so a page whose translation is unfinished is simply left out.
+   */
+  alternates?: Array<{ hreflang: string; href: string }>;
 }
 
 const BASE_CSS = `
@@ -92,6 +99,9 @@ const DP_CSS = `
 .dp-pager a,.dp-pager span{padding:8px 12px;border:1px solid #cbd5e1;border-radius:8px;text-decoration:none;color:#2563eb;font-size:14px}
 .dp-pager .dp-cur{background:#2563eb;color:#fff;border-color:#2563eb}
 .dp-links a{display:inline-block;margin:0 12px 6px 0;font-size:14px}
+.dp-share{margin-top:12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.dp-share a{padding:8px 12px;border:1px solid #cbd5e1;border-radius:8px;text-decoration:none;color:#2563eb;font-size:14px;font-weight:600}
+.dp-share span{color:#64748b;font-size:14px}
 @media (prefers-color-scheme:dark){
 .dp-card{background:#1e293b;border-color:#334155}
 .dp-offer{border-color:#334155}
@@ -114,6 +124,10 @@ const renderPage = (meta: PageMeta, body: string): string => {
   const jsonLd = meta.jsonLd
     ? `\n<script type="application/ld+json">${meta.jsonLd}</script>`
     : '';
+  // hreflang alternates, listing only real translations.
+  const alternates = (meta.alternates || [])
+    .map((a) => `\n<link rel="alternate" hreflang="${escapeHtml(a.hreflang)}" href="${escapeHtml(a.href)}" />`)
+    .join('');
 
   return `<!doctype html>
 <html lang="en">
@@ -123,7 +137,7 @@ const renderPage = (meta: PageMeta, body: string): string => {
 <title>${escapeHtml(meta.title)}</title>
 <meta name="description" content="${escapeHtml(meta.description)}" />
 ${robots}
-<link rel="canonical" href="${escapeHtml(meta.canonical)}" />
+<link rel="canonical" href="${escapeHtml(meta.canonical)}" />${alternates}
 <meta property="og:site_name" content="${SITE_NAME}" />
 <meta property="og:title" content="${escapeHtml(meta.title)}" />
 <meta property="og:description" content="${escapeHtml(meta.description)}" />
@@ -154,6 +168,22 @@ const renderCallLink = (phone?: string | null): string => {
   if (digits.length < 7) return '';
   const tel = match[0].replace(/[^+0-9]/g, '');
   return `<a class="cta alt" href="tel:${escapeHtml(tel)}">Call</a>`;
+};
+
+/**
+ * "Share this deal" links. They always point at the clean deal URL (never a
+ * tracking URL) so the share does not split the page's strength.
+ */
+const renderShareActions = (cleanUrl: string, title: string): string => {
+  const message = `${title} on DealPass: ${cleanUrl}`;
+  const wa = `https://wa.me/?text=${encodeURIComponent(message)}`;
+  const sms = `sms:?&body=${encodeURIComponent(message)}`;
+  return `<div class="dp-share">
+    <span>Share this deal:</span>
+    <a data-umami-event="Share deal" href="${escapeHtml(wa)}" rel="nofollow noopener" target="_blank">WhatsApp</a>
+    <a data-umami-event="Share deal" href="${escapeHtml(sms)}">SMS</a>
+    <a data-umami-event="Share deal" href="${escapeHtml(cleanUrl)}">Copy link</a>
+  </div>`;
 };
 
 export interface DealPageInput {
@@ -199,8 +229,9 @@ ${hero}
   <h2>Valid until</h2>
   <p class="muted">${escapeHtml(input.expiryText)}</p>
   ${terms}
-  <a class="cta" href="${escapeHtml(input.saveUrl)}">Save to my pass</a>
+  <a class="cta" data-umami-event="Save deal" href="${escapeHtml(input.saveUrl)}">Save to my pass</a>
   ${renderCallLink(input.phone)}
+  ${input.expired ? '' : renderShareActions(input.meta.canonical, input.title)}
 </div>`;
 
   return renderPage(input.meta, body);
@@ -420,6 +451,31 @@ export const FAQ_ITEMS: FaqItem[] = [
       'No. DealPass is a discovery platform. Deals are listed by the merchants themselves, and any purchase, booking or redemption is made directly with the merchant. DealPass does not sell the products or services.',
   },
   {
+    question: 'How much does it cost a business to post a deal?',
+    answer:
+      'Posting a deal is free today. We are not charging businesses to list right now. If that ever changes we will say so plainly on this site before any charge applies.',
+  },
+  {
+    question: 'How does the review work when a business posts a deal?',
+    answer:
+      'Every deal is checked by a person before it goes live. We keep listings family-safe and honest, so most reviews are quick. A deal only appears on the site once it has been approved.',
+  },
+  {
+    question: 'What does a DealPass pass look like?',
+    answer:
+      'A pass is a coupon code with a QR code, shown on your phone. It carries the deal details, the dates it is valid and any conditions, so the business can check it at the counter in seconds.',
+  },
+  {
+    question: 'How does redemption work?',
+    answer:
+      'Open the deal and show the coupon or QR code when you pay. The business applies the discount and you pay them directly. DealPass does not take a payment and is not part of the sale.',
+  },
+  {
+    question: 'Does DealPass use my current location?',
+    answer:
+      'No. You can always type a suburb or postcode and pick from a list. The "Near me" option only uses your device location if you tap it, and it is never the only way to search.',
+  },
+  {
     question: 'How do I report a problem with a deal?',
     answer:
       'Open the deal and tap "Report a problem". Choose a reason such as the deal has ended, the price or details look wrong, or it is a duplicate, and add an optional note. We review every report by hand and nothing changes until we have checked it.',
@@ -427,16 +483,17 @@ export const FAQ_ITEMS: FaqItem[] = [
   {
     question: 'Can I save deals for later?',
     answer:
-      'Yes. Tap "Save" on any deal to keep it in My list. Your saved deals are kept on your own device only, so no account is needed, and you can share the list or remove items at any time.',
+      'Yes. Tap "Save" on any deal to keep it in My list. Your saved deals are kept on your own device only, so no account is needed, and you can remove items at any time.',
   },
   {
     question: 'How can I support DealPass?',
     answer:
-      'You can support DealPass by sharing deals with friends and family, telling a local business about us, or buying us a coffee from the link in the footer. Thank you for helping local businesses.',
+      'You can support DealPass by sharing deals with friends and family, or by telling a local business about us. Thank you for helping local businesses.',
   },
 ];
 
 export const renderFaqPage = (siteUrl = ''): string => {
+  const base = siteUrl.replace(/\/+$/, '');
   const items = FAQ_ITEMS.map(
     (item) => `<h2>${escapeHtml(item.question)}</h2>
   <p>${escapeHtml(item.answer)}</p>`
@@ -445,9 +502,10 @@ export const renderFaqPage = (siteUrl = ''): string => {
   const body = `
 <div class="card">
   <h1>Frequently asked questions</h1>
-  <p class="muted">How DealPass works, how to report a problem, and how to save deals.</p>
+  <p class="muted">How DealPass works, what it costs, how review and redemption work, and how to save deals.</p>
   ${items}
-  <a class="cta" href="/offers">Browse deals</a>
+  <p><a class="cta" href="/offers">Browse deals</a>
+  <a class="cta alt" href="/post">Post a deal</a></p>
 </div>`;
 
   const jsonLd = JSON.stringify({
@@ -464,10 +522,14 @@ export const renderFaqPage = (siteUrl = ''): string => {
     {
       title: `Frequently asked questions - ${SITE_NAME}`,
       description:
-        'Answers about how DealPass deals work, reporting a problem, saving deals, and supporting local businesses.',
-      canonical: `${siteUrl.replace(/\/+$/, '')}/faq`,
-      noindex: false,
+        'Answers about how DealPass deals work, what posting costs, how review and redemption work, and how to save deals.',
+      canonical: `${base}/faq`,
+      noindex: pageNoindex('/faq'),
       jsonLd,
+      alternates: [
+        { hreflang: 'en', href: `${base}/faq` },
+        { hreflang: 'x-default', href: `${base}/faq` },
+      ],
     },
     body
   );
@@ -542,6 +604,11 @@ const injectIntoShell = (shell: string, meta: PageMeta, body: string): string =>
   html = html.replace(/<meta\s+name="robots"[^>]*>\s*/i, '');
   if (meta.noindex) extra.push(`<meta name="robots" content="noindex" />`);
   if (meta.jsonLd) extra.push(`<script type="application/ld+json">${meta.jsonLd}</script>`);
+  for (const alt of meta.alternates || []) {
+    extra.push(
+      `<link rel="alternate" hreflang="${escapeHtml(alt.hreflang)}" href="${escapeHtml(alt.href)}" />`
+    );
+  }
 
   // Add the page-specific head tags and our layout CSS in one pass.
   const head = [...extra, `<style>${DP_CSS}</style>`].join('\n    ');
@@ -578,8 +645,10 @@ const offerRows = (offers: OfferLink[]): string =>
 
 /** The shared, honest empty state used on the home and deals pages. */
 const EMPTY_DEALS = `<div class="dp-empty">
-    <p><strong>No deals in your area yet.</strong> Are you a local business? Post your first deal free.</p>
-    <a class="dp-btn" href="/post">Post a deal</a>
+    <p><strong>No deals here yet.</strong> We only list real deals posted by local businesses - we never show placeholder deals.</p>
+    <p class="dp-muted">Know a business that should be here? Send them this link.</p>
+    <a class="dp-btn" data-umami-event="Post a deal" href="/post">Post a deal</a>
+    <a class="dp-btn dp-btn-alt" href="/for-businesses">For businesses</a>
   </div>`;
 
 export interface HomePageInput {
@@ -594,34 +663,39 @@ export const renderHomePage = (input: HomePageInput, shell: string | null = null
 
   const body = `
 <section class="dp-hero">
-  <h1>Local deals from businesses near you</h1>
-  <p>DealPass shows offers posted by local businesses near you. Shoppers save a deal and redeem it
-  on their phone. DealPass does not sell anything - you pay the business directly.</p>
-  <a class="dp-btn" href="/offers">Find deals near me</a>
+  <h1>Post your first deal free</h1>
+  <p>Local businesses post a deal on DealPass for free. We review it, it goes live, and customers
+  show a pass on their phone. Shoppers can find deals near them and redeem on their phone -
+  DealPass does not sell anything, you pay the business directly.</p>
+  <a class="dp-btn" data-umami-event="Post a deal" href="/post">Post a deal</a>
+  <a class="dp-btn dp-btn-alt" data-umami-event="Find deals near me" href="/offers">Find deals near me</a>
 </section>
 <section class="dp-card">
-  <h2>How it works for shoppers</h2>
+  <h2>For businesses</h2>
   <ol>
-    <li>Browse deals near you.</li>
+    <li>Post a deal - free.</li>
+    <li>We review it.</li>
+    <li>It goes live.</li>
+    <li>Customers show the pass at your counter.</li>
+  </ol>
+  <a class="dp-btn" data-umami-event="Post a deal" href="/post">Post a deal</a>
+</section>
+<section class="dp-card">
+  <h2>For shoppers</h2>
+  <ol>
+    <li>Find deals near you.</li>
     <li>Save the deal to your pass.</li>
     <li>Show it at the business when you pay.</li>
   </ol>
-</section>
-<section class="dp-card">
-  <h2>How it works for businesses</h2>
-  <ol>
-    <li>Post your first deal for free.</li>
-    <li>We review it, then it goes live.</li>
-    <li>New customers walk in.</li>
-  </ol>
-  <a class="dp-btn dp-btn-alt" href="/post">Post a deal</a>
+  <a class="dp-btn dp-btn-alt" data-umami-event="Find deals near me" href="/offers">Find deals near me</a>
 </section>
 <section class="dp-card">
   <h2>Newest deals</h2>
   ${dealsSection}
 </section>
 <section class="dp-card dp-links">
-  <a href="/offers">Browse deals</a>
+  <a href="/how-it-works">How it works</a>
+  <a href="/for-businesses">For businesses</a>
   <a href="/post">Post a deal</a>
   <a href="/faq">FAQ</a>
   <a href="/about">About</a>
@@ -639,6 +713,8 @@ export interface OffersPageInput {
   offers: OfferLink[];
   page: number;
   pageCount: number;
+  /** Total number of live deals matching the search, shown to the visitor. */
+  total: number;
 }
 
 const offersPager = (location: string, page: number, pageCount: number): string => {
@@ -666,6 +742,12 @@ export const renderOffersPage = (input: OffersPageInput, shell: string | null = 
     .map((c) => `<option value="${escapeHtml(c)}"></option>`)
     .join('');
 
+  const countLine = input.total > 0
+    ? `<p class="dp-muted" aria-live="polite">${input.total} ${input.total === 1 ? 'deal' : 'deals'} found${
+        input.location ? ` near ${escapeHtml(input.location)}` : ''
+      }.</p>`
+    : '';
+
   const body = `
 <div class="dp-card">
   <h1>Local deals near you</h1>
@@ -675,10 +757,11 @@ export const renderOffersPage = (input: OffersPageInput, shell: string | null = 
       <input id="location" name="location" list="dp-cities" value="${escapeHtml(input.location)}" placeholder="e.g. Bendigo or 3550" />
       <datalist id="dp-cities">${options}</datalist>
     </div>
-    <button type="submit">Show deals</button>
+    <button type="submit" data-umami-event="Find deals near me">Search</button>
   </form>
   <p class="dp-muted">Type a suburb or postcode and pick from the list. We only use your device
   location if you tap "Near me" inside the app.</p>
+  ${countLine}
 </div>
 <section class="dp-card">
   ${input.offers.length ? offerRows(input.offers) : EMPTY_DEALS}
@@ -715,9 +798,10 @@ export const renderOfferDetailPage = (input: OfferDetailInput, shell: string | n
   const actions = input.expired
     ? `<p><a class="dp-btn dp-btn-alt" href="/offers">See live deals</a></p>`
     : `<p>
-    <a class="dp-btn" href="${escapeHtml(input.appUrl)}">Save to my pass</a>
+    <a class="dp-btn" data-umami-event="Save deal" href="${escapeHtml(input.appUrl)}">Save to my pass</a>
     <a href="${escapeHtml(input.appUrl)}">Report a problem</a>
-  </p>`;
+  </p>
+  ${renderShareActions(input.meta.canonical, input.title)}`;
 
   const body = `
 <div class="dp-card">

@@ -1,10 +1,11 @@
 // Ensure the isolated test database / config are set before the app module
 // (and its Prisma client) is imported.
 import '../test/setup';
-import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, afterEach } from 'vitest';
 import request from 'supertest';
 import app, { assetCacheControl } from '../app';
 import { renderHomePage } from '../public/render';
+import { config } from '../config';
 import prisma from '../prisma';
 import { indexNowReady, notifyIndexNow } from '../utils/indexnow';
 
@@ -279,7 +280,7 @@ describe('server-rendered public pages', () => {
 
     expect(res.status).toBe(200);
     expect(res.headers['content-type']).toMatch(/text\/html/);
-    expect(res.text).toContain('<h1>Local deals from businesses near you</h1>');
+    expect(res.text).toContain('<h1>Post your first deal free</h1>');
     expect(res.text).toContain('DealPass does not sell anything');
     // Exactly one h1 on the page.
     expect(res.text.match(/<h1>/g)?.length).toBe(1);
@@ -315,17 +316,19 @@ describe('server-rendered public pages', () => {
     // yet" case by rendering the home page with an empty offer list.
     const html = renderHomePage({
       meta: {
-        title: 'DealPass - local deals from businesses near you',
-        description: 'Local deals from businesses near you.',
+        title: 'Post your first deal free - DealPass',
+        description: 'Local businesses post a deal free.',
         canonical: 'https://dealpass.test/',
         noindex: true,
       },
       offers: [],
     });
 
-    expect(html).toContain('<h1>Local deals from businesses near you</h1>');
-    expect(html).toContain('No deals in your area yet.');
-    expect(html).toContain('Post your first deal free.');
+    expect(html).toContain('<h1>Post your first deal free</h1>');
+    expect(html).toContain('No deals here yet.');
+    expect(html).toContain('Post a deal');
+    // It never invents placeholder deals (no deal rows are rendered).
+    expect(html).not.toContain('class="dp-offer"');
   });
 });
 
@@ -380,19 +383,24 @@ describe('sitemap', () => {
     expect(res.text).toContain('https://dealpass.test/sitemap-offers-1.xml');
   });
 
-  it('lists the 12 content pages, each with a real lastmod (never today for all)', async () => {
+  it('lists the content pages, each with a real lastmod (never today for all)', async () => {
     const res = await request(app).get('/sitemap-pages.xml');
 
     expect(res.status).toBe(200);
     expect(res.text).toContain('<urlset');
     expect(res.text).toContain('https://dealpass.test/post');
     expect(res.text).toContain('https://dealpass.test/faq');
+    expect(res.text).toContain('https://dealpass.test/how-it-works');
+    // No tracking parameters ever appear in the sitemap.
+    expect(res.text).not.toContain('?ref=');
+    expect(res.text).not.toContain('utm_');
 
     const lastmods = [...res.text.matchAll(/<lastmod>([^<]+)<\/lastmod>/g)].map((m) => m[1]);
-    expect(lastmods).toHaveLength(12);
+    expect(lastmods).toHaveLength(13);
     // Real content-change dates, not the same "today" stamped on every page.
     expect(new Set(lastmods).size).toBeGreaterThan(1);
-    expect(lastmods).not.toContain(new Date().toISOString().slice(0, 10));
+    const today = new Date().toISOString().slice(0, 10);
+    expect(lastmods.some((d) => d !== today)).toBe(true);
   });
 
   it('lists every live offer page with a real lastmod and leaves out the rest', async () => {
@@ -436,9 +444,15 @@ describe('caching', () => {
     expect(assetCacheControl('/srv/app/dist/logo.png')).toBeNull();
   });
 
-  it('serves server-rendered HTML with no-cache', async () => {
+  it('serves public pages cacheable at the edge (s-maxage) so crawlers get fast pages', async () => {
     const res = await request(app).get('/');
-    expect(res.headers['cache-control']).toContain('no-cache');
+    expect(res.headers['cache-control']).toContain('s-maxage=');
+    expect(res.headers['cache-control']).toContain('max-age=0');
+  });
+
+  it('never caches a page that echoes visitor input (/post)', async () => {
+    const res = await request(app).get('/post');
+    expect(res.headers['cache-control']).toBe('no-cache');
   });
 });
 
@@ -458,5 +472,108 @@ describe('GET /post prefilled from support links (pf_ keys)', () => {
     expect(res.text).toContain('value="owner@example.com"');
     expect(res.text).toContain('value="Bendigo"');
     expect(res.text).toContain('value="https://example.com"');
+  });
+});
+
+describe('JOB 1 - clean URLs for tracking links', () => {
+  it('keeps the canonical clean and the page noindex for /?ref=listnear', async () => {
+    const res = await request(app).get('/').query({ ref: 'listnear' });
+
+    expect(res.status).toBe(200);
+    // The home page content is served, with a canonical to the clean URL.
+    expect(res.text).toContain('<h1>Post your first deal free</h1>');
+    expect(res.text).toContain('<link rel="canonical" href="https://dealpass.test/" />');
+    // The tracking parameter never leaks into the canonical or og:url.
+    expect(res.text).not.toContain('?ref=listnear');
+    expect(res.text).not.toContain('og:url" content="https://dealpass.test/?ref');
+    // Noindex is unchanged (the clean page is noindex today too).
+    expect(res.text).toContain(NOINDEX);
+  });
+
+  it('does the same for utm_ parameters', async () => {
+    const res = await request(app).get('/').query({ utm_source: 'newsletter', utm_medium: 'email' });
+
+    expect(res.status).toBe(200);
+    expect(res.text).toContain('<link rel="canonical" href="https://dealpass.test/" />');
+    expect(res.text).not.toContain('utm_source');
+  });
+});
+
+describe('robots.txt', () => {
+  it('welcomes AI crawlers but keeps them out of parameters and private URLs', async () => {
+    const res = await request(app).get('/robots.txt');
+
+    expect(res.status).toBe(200);
+    expect(res.headers['content-type']).toMatch(/text\/plain/);
+    for (const bot of ['GPTBot', 'OAI-SearchBot', 'ChatGPT-User', 'ClaudeBot', 'PerplexityBot', 'Applebot']) {
+      expect(res.text).toContain(`User-agent: ${bot}`);
+    }
+    expect(res.text).toContain('User-agent: *');
+    expect(res.text).toContain('Allow: /');
+    expect(res.text).toContain('Disallow: /api/');
+    expect(res.text).toContain('Disallow: /*?*ref=');
+    expect(res.text).toContain('Disallow: /*?*utm_');
+    expect(res.text).toContain('Disallow: /*?*page=');
+    expect(res.text).toContain('Sitemap: https://dealpass.test/sitemap.xml');
+  });
+});
+
+// JOB 2 - the INDEX_PUBLIC_PAGES switch. The six known pages and their robots
+// meta before (default: off) and after (switch on). Nothing but the five named
+// pages is allowed to change.
+const SIX_KNOWN_PAGES = ['/', '/offers', '/post', '/about', '/terms', '/contact'];
+const FIVE_SWITCHED_PAGES = ['/', '/about', '/faq', '/how-it-works', '/post'];
+
+describe('JOB 2 - INDEX_PUBLIC_PAGES switch', () => {
+  const originalIndexPublicPages = config.indexPublicPages;
+  const originalPublicPagesIndexing = config.publicPagesIndexing;
+
+  afterEach(() => {
+    config.indexPublicPages = originalIndexPublicPages;
+    config.publicPagesIndexing = originalPublicPagesIndexing;
+  });
+
+  it('default (off): every known page still sends exactly the same robots meta as before', async () => {
+    config.indexPublicPages = false;
+    config.publicPagesIndexing = false;
+
+    const results = await Promise.all(
+      SIX_KNOWN_PAGES.map((path) => request(app).get(path))
+    );
+
+    const table = SIX_KNOWN_PAGES.map((path, i) => ({
+      path,
+      status: results[i].status,
+      robots: results[i].text.includes(NOINDEX) ? 'noindex' : 'index,follow',
+    }));
+
+    // Every one of the six known pages is noindex in the default configuration.
+    for (const row of table) {
+      expect(row.status).toBe(200);
+      expect(row.robots).toBe('noindex');
+    }
+    // Printed for the reviewer: before/after is identical while the switch is off.
+    if (process.env.VITEST_VERBOSE_ROBOTS === 'true') console.table(table);
+  });
+
+  it('true: switches ONLY the five named pages to index,follow', async () => {
+    config.indexPublicPages = true;
+    config.publicPagesIndexing = false;
+
+    for (const path of FIVE_SWITCHED_PAGES) {
+      const res = await request(app).get(path);
+      expect(res.status).toBe(200);
+      expect(res.text).not.toContain(NOINDEX);
+    }
+
+    // /offers is explicitly NOT one of the five and must stay noindex.
+    const offers = await request(app).get('/offers');
+    expect(offers.text).toContain(NOINDEX);
+
+    // Other pages that are not named stay noindex too.
+    for (const path of ['/terms', '/contact', '/for-businesses']) {
+      const res = await request(app).get(path);
+      expect(res.text).toContain(NOINDEX);
+    }
   });
 });

@@ -15,6 +15,13 @@ const host = process.env.HOST || '127.0.0.1';
 // results until this flag is switched on. Defaults to off.
 const publicPagesIndexing = process.env.PUBLIC_PAGES_INDEXING === 'true';
 
+// Global switch (default off). While off, every page behaves exactly as before.
+// When on, ONLY the five named content pages (home, /about, /faq, /how-it-works
+// and /post) become index,follow and are listed in the sitemap; /offers and every
+// search, filter or private page stay noindex. Set this only after the owner
+// approves. Public variable name: INDEX_PUBLIC_PAGES.
+const indexPublicPages = process.env.INDEX_PUBLIC_PAGES === 'true';
+
 export const config = {
   port,
   host,
@@ -25,6 +32,8 @@ export const config = {
   siteUrl: process.env.SITE_URL || `http://localhost:${port}`,
   // When false, every server-rendered public page emits <meta name="robots" content="noindex">.
   publicPagesIndexing,
+  // Scoped indexing switch for the five named content pages. Off by default.
+  indexPublicPages,
   // IndexNow key. Optional: when set (and indexing is on) page changes are sent
   // to IndexNow. The matching key file is served by the host at
   // https://<site>/<key>.txt; the app never creates it. Never hardcode a value.

@@ -23,6 +23,7 @@ import {
   renderTextPage,
 } from '../public/render';
 import type { TextPageInput } from '../public/render';
+import { pageNoindex } from '../public/indexing';
 
 const router = Router();
 
@@ -44,9 +45,24 @@ const loadShell = (): string | null => {
   return shellCache;
 };
 
-/** Send server-rendered HTML with an explicit no-cache directive. */
-const sendHtml = (res: Response, html: string, status = 200) => {
-  res.set('Cache-Control', 'no-cache');
+/**
+ * Send server-rendered HTML.
+ * - 'public' (default): cacheable at the edge with s-maxage so crawlers get fast,
+ *   cached pages and can never slow the site down for real visitors.
+ * - 'private': never cached (used for pages that echo visitor input, like /post).
+ */
+const sendHtml = (
+  res: Response,
+  html: string,
+  status = 200,
+  cache: 'public' | 'private' = 'public'
+) => {
+  res.set(
+    'Cache-Control',
+    cache === 'public'
+      ? 'public, max-age=0, s-maxage=600, stale-while-revalidate=86400'
+      : 'no-cache'
+  );
   res.status(status).type('html').send(html);
 };
 
@@ -70,9 +86,6 @@ const extractUuid = (value: string): string | null => {
   const match = value.match(UUID_RE);
   return match ? match[0] : null;
 };
-
-/** Whether the passed page may be indexed. Off until PUBLIC_PAGES_INDEXING=true. */
-const pageNoindex = (forceNoindex = false): boolean => forceNoindex || !config.publicPagesIndexing;
 
 const sendNotFound = (res: Response) => {
   res.set('Cache-Control', 'no-cache');
@@ -220,12 +233,16 @@ const offersQuery = {
 // and WebSite + Organization structured data.
 router.get('/', async (_req: Request, res: Response) => {
   const meta = {
-    title: 'DealPass - local deals from businesses near you',
+    title: 'Post your first deal free - DealPass',
     description:
-      'DealPass shows offers posted by local businesses near you. Shoppers save a deal and redeem it on their phone. DealPass does not sell anything - you pay the business directly.',
+      'Local businesses post a deal on DealPass for free: we review it, it goes live, and customers show a pass on their phone. Shoppers can find deals near them.',
     canonical: `${siteUrl}/`,
     image: OG_IMAGE,
-    noindex: pageNoindex(),
+    noindex: pageNoindex('/'),
+    alternates: [
+      { hreflang: 'en', href: `${siteUrl}/` },
+      { hreflang: 'x-default', href: `${siteUrl}/` },
+    ],
     jsonLd: JSON.stringify({
       '@context': 'https://schema.org',
       '@graph': [
@@ -304,13 +321,14 @@ router.get('/offers', async (req: Request, res: Response) => {
             'Browse live local deals by area. Type a suburb or postcode to see offers from nearby businesses.',
           canonical: `${siteUrl}/offers`,
           image: OG_IMAGE,
-          noindex: pageNoindex(),
+          noindex: pageNoindex('/offers'),
         },
         location,
         cities,
         offers: offers.map(offerLink),
         page,
         pageCount,
+        total,
       },
       loadShell()
     )
@@ -353,7 +371,7 @@ router.get('/offers/:id', async (req: Request, res: Response) => {
             description: description.slice(0, 160),
             canonical: `${siteUrl}/offers/${offer.id}`,
             image: offer.imageUrl || null,
-            noindex: pageNoindex(expired),
+            noindex: pageNoindex(`/offers/${offer.id}`, expired),
             jsonLd,
           },
           title: offer.title,
@@ -383,7 +401,11 @@ const ABOUT_PAGE: TextPageInput = {
       'DealPass is a discovery platform that connects people with deals from local restaurants, activities, beauty services and shops.',
     canonical: `${siteUrl}/about`,
     image: OG_IMAGE,
-    noindex: pageNoindex(),
+    noindex: pageNoindex('/about'),
+    alternates: [
+      { hreflang: 'en', href: `${siteUrl}/about` },
+      { hreflang: 'x-default', href: `${siteUrl}/about` },
+    ],
   },
   heading: 'What is DealPass?',
   intro:
@@ -415,7 +437,7 @@ const TERMS_PAGE: TextPageInput = {
       'The terms that apply when you use DealPass: how deals and credits work, and the responsibilities of shoppers and merchants.',
     canonical: `${siteUrl}/terms`,
     image: OG_IMAGE,
-    noindex: pageNoindex(),
+    noindex: pageNoindex('/terms'),
   },
   heading: 'Terms of Service',
   intro: 'Deals are listed by merchants and used at your own risk.',
@@ -461,7 +483,7 @@ const PRIVACY_PAGE: TextPageInput = {
       'What DealPass stores, why we store it, and the choices you have. We keep data collection to the minimum needed to run the service.',
     canonical: `${siteUrl}/privacy`,
     image: OG_IMAGE,
-    noindex: pageNoindex(),
+    noindex: pageNoindex('/privacy'),
   },
   heading: 'Privacy Policy',
   intro:
@@ -513,7 +535,7 @@ const CONTACT_PAGE: TextPageInput = {
       'Get in touch with DealPass about an account, privacy, billing or a business listing. Email support@dealpass.app.',
     canonical: `${siteUrl}/contact`,
     image: OG_IMAGE,
-    noindex: pageNoindex(),
+    noindex: pageNoindex('/contact'),
   },
   heading: 'Contact Us',
   intro:
@@ -541,17 +563,182 @@ const CONTACT_PAGE: TextPageInput = {
   cta: { label: 'Post a deal', href: '/post' },
 };
 
+// Plain answers for businesses and shoppers. No unprovable claims (no invented
+// customer numbers, no ratings). What costs today: free.
+const HOW_IT_WORKS_PAGE: TextPageInput = {
+  meta: {
+    title: 'How DealPass works - DealPass',
+    description:
+      'How DealPass works for businesses and shoppers: post a deal free, we review it, it goes live, and customers show the pass at the counter.',
+    canonical: `${siteUrl}/how-it-works`,
+    image: OG_IMAGE,
+    noindex: pageNoindex('/how-it-works'),
+    alternates: [
+      { hreflang: 'en', href: `${siteUrl}/how-it-works` },
+      { hreflang: 'x-default', href: `${siteUrl}/how-it-works` },
+    ],
+  },
+  heading: 'How DealPass works',
+  intro:
+    'DealPass is a discovery platform for local deals. Deals are posted by the businesses themselves; DealPass does not sell the products or services.',
+  sections: [
+    {
+      heading: 'For businesses',
+      paragraphs: ['Four plain steps, and posting is free today.'],
+      bullets: [
+        'Post a deal: a short title, what the customer gets, and an end date.',
+        'We review it: a person checks every deal before it goes live, so listings stay family-safe and honest.',
+        'It goes live: your deal gets its own public page and QR code.',
+        'Customers show the pass: they show the coupon or QR code on their phone at your counter.',
+      ],
+    },
+    {
+      heading: 'What it costs today',
+      paragraphs: [
+        'Posting a deal is free today. We are not charging businesses to list right now. If that ever changes we will say so plainly before any charge applies.',
+      ],
+    },
+    {
+      heading: 'How review works',
+      paragraphs: [
+        'Every deal is checked by a person before it appears on the site. Most reviews are quick. A deal only goes live once it has been approved, and you can ask us to change or remove it at any time.',
+      ],
+    },
+    {
+      heading: 'What a pass looks like',
+      paragraphs: [
+        'A pass is a coupon code with a QR code, shown on the shopper\'s phone. It carries the deal details, the dates it is valid and any conditions.',
+      ],
+    },
+    {
+      heading: 'How redemption works',
+      paragraphs: [
+        'The shopper opens the deal and shows the coupon or QR code when they pay. The business applies the discount and the shopper pays the business directly. DealPass does not take a payment and is not part of the sale.',
+      ],
+    },
+    {
+      heading: 'For shoppers',
+      paragraphs: ['Find a deal near you, save it to your pass, and show it when you pay.'],
+      bullets: [
+        'Find deals near you: type a suburb or postcode and pick from a list, or use "Near me".',
+        'Save the deal to your pass: it is kept on your own device.',
+        'Show it at the business when you pay: the business applies the discount.',
+      ],
+    },
+  ],
+  cta: { label: 'Post a deal', href: '/post' },
+};
+
+const FOR_BUSINESSES_PAGE: TextPageInput = {
+  meta: {
+    title: 'For local businesses - DealPass',
+    description:
+      'Post a deal free on DealPass. We review it, it goes live with its own page and QR code, and customers show the pass at your counter. Free today.',
+    canonical: `${siteUrl}/for-businesses`,
+    image: OG_IMAGE,
+    noindex: pageNoindex('/for-businesses'),
+  },
+  heading: 'For local businesses',
+  intro:
+    'Post your first deal free. We review it, it goes live with its own page and QR code, and customers show the pass at your counter.',
+  sections: [
+    {
+      heading: 'What it costs today',
+      paragraphs: [
+        'Posting a deal is free today. We are not charging businesses to list right now. If that ever changes we will say so plainly before any charge applies.',
+      ],
+    },
+    {
+      heading: 'How review works',
+      paragraphs: [
+        'A person checks every deal before it goes live, so listings stay family-safe and honest. Most reviews are quick. You will hear from us when your deal is approved.',
+      ],
+    },
+    {
+      heading: 'What a pass looks like',
+      paragraphs: [
+        'A pass is a coupon code with a QR code, shown on the shopper\'s phone at your counter. It carries the deal details, the dates it is valid and any conditions.',
+      ],
+    },
+    {
+      heading: 'How redemption works',
+      paragraphs: [
+        'The shopper shows the coupon or QR code when they pay. You apply the discount and take payment directly. DealPass does not take a payment and is not part of the sale.',
+      ],
+    },
+    {
+      heading: 'A counter card you can print',
+      paragraphs: [
+        'Print a counter card with a QR code that opens your deal on a phone. Put it on the counter, or in the window, so customers can grab the deal while they are with you.',
+      ],
+    },
+  ],
+  cta: { label: 'Post a deal', href: '/post' },
+};
+
+const COUNTER_CARD_PAGE: TextPageInput = {
+  meta: {
+    title: 'Printable counter card - DealPass',
+    description:
+      'Print a counter card with a QR code that opens your deal on a phone. Choose A5 or A4 and print at the counter.',
+    canonical: `${siteUrl}/for-businesses/counter-card`,
+    image: OG_IMAGE,
+    noindex: pageNoindex('/for-businesses/counter-card'),
+  },
+  heading: 'Printable counter card',
+  intro:
+    'Print a counter card with a QR code that opens your deal on a phone. The card is generated in your browser; choose A5 or A4 and print.',
+  sections: [
+    {
+      heading: 'How to use it',
+      paragraphs: ['This page makes the card in your browser. Nothing is uploaded.'],
+      bullets: [
+        'Enter the deal link (or your deal code) for your live deal.',
+        'Check the QR code opens the right deal on a phone.',
+        'Choose A5 or A4 and print. The card prints on one page.',
+        'Put it on the counter or in the window.',
+      ],
+    },
+  ],
+  cta: { label: 'Post a deal', href: '/post' },
+};
+
+/**
+ * Resolve a text page's robots rule at request time (rather than when this
+ * module is first imported) so the INDEX_PUBLIC_PAGES switch takes effect
+ * without a restart. Default (off) behaviour is unchanged: the page stays
+ * noindex exactly as before.
+ */
+const withIndexing = (page: TextPageInput, path: string): TextPageInput => ({
+  ...page,
+  meta: { ...page.meta, noindex: pageNoindex(path) },
+});
+
 router.get('/about', (_req: Request, res: Response) => {
-  sendHtml(res, renderTextPage(ABOUT_PAGE, loadShell()));
+  sendHtml(res, renderTextPage(withIndexing(ABOUT_PAGE, '/about'), loadShell()));
 });
 router.get('/terms', (_req: Request, res: Response) => {
-  sendHtml(res, renderTextPage(TERMS_PAGE, loadShell()));
+  sendHtml(res, renderTextPage(withIndexing(TERMS_PAGE, '/terms'), loadShell()));
 });
 router.get('/privacy', (_req: Request, res: Response) => {
-  sendHtml(res, renderTextPage(PRIVACY_PAGE, loadShell()));
+  sendHtml(res, renderTextPage(withIndexing(PRIVACY_PAGE, '/privacy'), loadShell()));
 });
 router.get('/contact', (_req: Request, res: Response) => {
-  sendHtml(res, renderTextPage(CONTACT_PAGE, loadShell()));
+  sendHtml(res, renderTextPage(withIndexing(CONTACT_PAGE, '/contact'), loadShell()));
+});
+router.get('/how-it-works', (_req: Request, res: Response) => {
+  sendHtml(res, renderTextPage(withIndexing(HOW_IT_WORKS_PAGE, '/how-it-works'), loadShell()));
+});
+router.get('/for-businesses', (_req: Request, res: Response) => {
+  sendHtml(res, renderTextPage(withIndexing(FOR_BUSINESSES_PAGE, '/for-businesses'), loadShell()));
+});
+// The printable counter card is built in the browser; this server-rendered,
+// noindex page is a plain fallback that boots the interactive card.
+router.get('/for-businesses/counter-card', (_req: Request, res: Response) => {
+  sendHtml(
+    res,
+    renderTextPage(withIndexing(COUNTER_CARD_PAGE, '/for-businesses/counter-card'), loadShell())
+  );
 });
 
 // GET /faq - a real, indexable FAQ page with FAQPage structured data.
@@ -585,7 +772,7 @@ router.get('/deal/:slugId', async (req: Request, res: Response) => {
         description: (offer.shortDescription || '').slice(0, 160),
         canonical: `${siteUrl}${dealPath(offer)}`,
         image: offer.imageUrl || null,
-        noindex: pageNoindex(expired),
+        noindex: pageNoindex(dealPath(offer), expired),
       },
       saveUrl: `/offers/${offer.id}`,
       phone: (offer.business as any)?.phone || null,
@@ -621,7 +808,7 @@ router.get('/biz/:slug', async (req: Request, res: Response) => {
         description: (business.description || `Deals from ${business.tradingName}`).slice(0, 160),
         canonical: `${siteUrl}/biz/${business.id}`,
         image: business.coverImageUrl || business.logoUrl || null,
-        noindex: pageNoindex(),
+        noindex: pageNoindex(`/biz/${business.id}`),
       },
       phone: business.phone || null,
     });
@@ -662,7 +849,7 @@ router.get('/deals/:country/:city', async (req: Request, res: Response) => {
         description: `Live local deals in ${city}, ${country}. Updated daily.`,
         canonical: `${siteUrl}/deals/${encodeURIComponent(country)}/${encodeURIComponent(city)}`,
         image: null,
-        noindex: pageNoindex(),
+        noindex: pageNoindex(`/deals/${country}/${city}`),
       },
     });
 
@@ -711,11 +898,12 @@ router.get('/post', (req: Request, res: Response) => {
         'Post your first local deal free in about a minute. We review every deal before it goes live.',
       canonical: `${siteUrl}/post`,
       image: OG_IMAGE,
-      noindex: pageNoindex(),
+      noindex: pageNoindex('/post'),
     },
   });
 
-  sendHtml(res, html);
+  // The GET form echoes prefilled values from the URL, so it is never cached.
+  sendHtml(res, html, 200, 'private');
 });
 
 // POST /post - submit a deal for moderation (the one-minute mobile flow).
@@ -740,14 +928,15 @@ router.post('/post', async (req: Request, res: Response) => {
           title: 'Post a deal - DealPass',
           description: 'Post a free local deal.',
           canonical: `${siteUrl}/post`,
-          noindex: pageNoindex(),
+          noindex: pageNoindex('/post'),
         },
         heading: 'We could not post that',
         message,
         ctaHref: '/post',
         ctaLabel: 'Back to the form',
       }),
-      400
+      400,
+      'private'
     );
 
   if (!EMAIL_RE.test(email)) return renderError('Please enter a valid email address.');
@@ -857,13 +1046,15 @@ router.post('/post', async (req: Request, res: Response) => {
           title: 'Deal submitted - DealPass',
           description: 'Your deal is in review.',
           canonical: `${siteUrl}/post`,
-          noindex: pageNoindex(),
+          noindex: pageNoindex('/post'),
         },
         heading: 'Thanks - your deal is in review',
         message: `We have queued "${finalTitle}" (ref ${offerId.slice(0, 8)}) for review. We emailed a sign-in link to ${email} so you can manage it.`,
         ctaHref: '/',
         ctaLabel: 'Browse deals',
-      })
+      }),
+      200,
+      'private'
     );
   } catch (error) {
     console.error('Public post error:', error);

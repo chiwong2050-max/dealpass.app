@@ -7,6 +7,7 @@ import fs from 'fs';
 import { config } from './config';
 import prisma from './prisma';
 import { renderNotFoundPage } from './public/render';
+import { stripIgnoredParams } from './public/url';
 import { clientIp } from './utils/clientIp';
 import authRoutes from './routes/auth';
 import offerRoutes from './routes/offers';
@@ -121,6 +122,29 @@ const apiLimiter = rateLimit({
 });
 app.use(apiLimiter); // Apply to all requests
 
+// A gentle limiter for page loads (crawlers included). It never blocks real
+// visitors in normal use, but if a crawler gets greedy it receives HTTP 429
+// with a Retry-After header instead of slowing the site down for people.
+const pageLimiter = rateLimit({
+  windowMs: 60 * 1000, // 1 minute
+  max: 300, // generous for a person; a safety net for aggressive crawling
+  standardHeaders: true,
+  legacyHeaders: false,
+  keyGenerator: clientIp,
+  skip: (req: Request) => {
+    const method = req.method.toUpperCase();
+    if (method !== 'GET' && method !== 'HEAD') return true;
+    if (req.path.startsWith('/api')) return true;
+    if (req.path.startsWith('/assets/')) return true;
+    return false;
+  },
+  handler: (_req: Request, res: Response) => {
+    res.setHeader('Retry-After', '30');
+    res.status(429).type('text/plain').send('Too many requests. Please slow down and try again shortly.');
+  },
+});
+app.use(pageLimiter);
+
 // Stricter limiter for authentication endpoints (login / signup / etc.).
 const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes
@@ -161,18 +185,60 @@ app.use(
   })
 );
 
-// SEO: robots.txt and sitemap.xml are generated from SITE_URL
+// SEO: robots.txt is generated from SITE_URL. AI and search crawlers are
+// welcome on the public content pages, but they are kept out of the API, the
+// private app routes, and every search / filter / sort / pagination-parameter
+// URL (tracking parameters included), so they never waste crawl budget on
+// duplicate or non-indexable URLs.
+const ROBOTS_DISALLOW = [
+  'Disallow: /api/',
+  'Disallow: /login',
+  'Disallow: /signup',
+  'Disallow: /profile',
+  'Disallow: /my-coupons',
+  'Disallow: /my-list',
+  'Disallow: /scan',
+  'Disallow: /admin/',
+  'Disallow: /business/',
+  'Disallow: /staff-tools',
+  'Disallow: /*?*location=',
+  'Disallow: /*?*keyword=',
+  'Disallow: /*?*sort=',
+  'Disallow: /*?*page=',
+  'Disallow: /*?*ref=',
+  'Disallow: /*?*utm_',
+];
+
+// Crawlers we explicitly welcome (AI assistants, answer engines and search).
+const WELCOMED_CRAWLERS = [
+  'GPTBot',
+  'OAI-SearchBot',
+  'ChatGPT-User',
+  'ClaudeBot',
+  'anthropic-ai',
+  'PerplexityBot',
+  'Applebot',
+  'Applebot-Extended',
+  'Google-Extended',
+  'CCBot',
+  'Bingbot',
+];
+
+const robotsGroup = (agent: string): string =>
+  [`User-agent: ${agent}`, 'Allow: /', ...ROBOTS_DISALLOW].join('\n');
+
 app.get('/robots.txt', (req: Request, res: Response) => {
-  res.type('text/plain').send(
-    `User-agent: *\nAllow: /\n\nSitemap: ${siteUrl}/sitemap.xml\n`
-  );
+  const groups = [...WELCOMED_CRAWLERS, '*'].map(robotsGroup).join('\n\n');
+  res
+    .type('text/plain')
+    .send(`${groups}\n\nSitemap: ${siteUrl}/sitemap.xml\n`);
 });
 
 // --- Sitemaps --------------------------------------------------------------
 // A sitemap index points at one child file per kind of page so no single file
-// ever approaches the 50,000-URL limit. Only indexable pages are listed: the
-// fixed content pages and the live (approved, unexpired) deals.
-const OFFERS_PER_SITEMAP = 50000;
+// ever approaches the URL limit. Only indexable pages are listed: the content
+// pages that are currently allowed to be indexed, and the live deals.
+const OFFERS_PER_SITEMAP = 10000;
 const SITEMAP_CACHE_MS = 60 * 60 * 1000; // Generated sitemaps are cached for an hour.
 const sitemapCache = new Map<string, { body: string; expiresAt: number }>();
 
@@ -199,18 +265,19 @@ const escapeXml = (value: string): string =>
 
 const XML_HEADER = '<?xml version="1.0" encoding="UTF-8"?>';
 
-// The fixed content pages with the real date their content last changed (taken
-// from each page's own history), never "today" for every page. Deals carry
-// their own real lastmod from the database row.
+// The content pages with the real date their content last changed (taken from
+// each page's own history), never "today" for every page. Deals carry their own
+// real lastmod from the database row.
 const STATIC_PAGES: Array<{ path: string; lastmod: string }> = [
-  { path: '/', lastmod: '2026-12-08' },
+  { path: '/', lastmod: '2026-12-10' },
   { path: '/offers', lastmod: '2026-12-08' },
   { path: '/post', lastmod: '2026-12-08' },
   { path: '/about', lastmod: '2026-12-04' },
   { path: '/terms', lastmod: '2026-12-04' },
   { path: '/privacy', lastmod: '2026-11-23' },
   { path: '/contact', lastmod: '2026-11-23' },
-  { path: '/faq', lastmod: '2026-12-04' },
+  { path: '/faq', lastmod: '2026-12-10' },
+  { path: '/how-it-works', lastmod: '2026-12-10' },
   { path: '/agent-program', lastmod: '2026-11-22' },
   { path: '/llms.txt', lastmod: '2026-12-08' },
   { path: '/login', lastmod: '2026-11-27' },
@@ -220,7 +287,7 @@ const STATIC_PAGES: Array<{ path: string; lastmod: string }> = [
 const buildPagesSitemap = (): string => {
   const urls = STATIC_PAGES.map(
     ({ path, lastmod }) =>
-      `  <url><loc>${escapeXml(`${siteUrl}${path}`)}</loc><lastmod>${lastmod}</lastmod></url>`
+      `  <url><loc>${escapeXml(stripIgnoredParams(`${siteUrl}${path}`))}</loc><lastmod>${lastmod}</lastmod></url>`
   ).join('\n');
   return `${XML_HEADER}\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>\n`;
 };
@@ -288,7 +355,7 @@ app.get('/sitemap-pages.xml', (req: Request, res: Response) => {
   res.type('application/xml').send(body);
 });
 
-// /sitemap-offers-<page>.xml - one file per 50,000 live deals.
+// /sitemap-offers-<page>.xml - one file per 10,000 live deals.
 app.get(/^\/sitemap-offers-(\d+)\.xml$/, async (req: Request, res: Response) => {
   const page = Number(req.params[0]);
   if (!Number.isInteger(page) || page < 1) return res.status(404).end();
@@ -331,9 +398,17 @@ app.get('/llms.txt', async (req: Request, res: Response) => {
       '## Key pages',
       '',
       `- [Browse local deals](${siteUrl}/offers)`,
+      `- [How DealPass works](${siteUrl}/how-it-works)`,
+      `- [For local businesses](${siteUrl}/for-businesses)`,
+      `- [Post a deal (businesses)](${siteUrl}/post)`,
       `- [Frequently asked questions](${siteUrl}/faq)`,
       `- [What is DealPass?](${siteUrl}/about)`,
-      `- [Post a deal (businesses)](${siteUrl}/post)`,
+      '',
+      '## About the data',
+      '',
+      '- Deals are posted by the merchants themselves; DealPass does not sell the products or services.',
+      '- Posting a deal is free today.',
+      '- Deals are only listed after a person reviews them.',
       '',
     ].join('\n')
   );
