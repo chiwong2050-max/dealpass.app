@@ -577,3 +577,34 @@ describe('JOB 2 - INDEX_PUBLIC_PAGES switch', () => {
     }
   });
 });
+
+// Hotfix: the FAQ page was indexable before the INDEX_PUBLIC_PAGES switch was
+// added, so it must never get a noindex robots meta - whatever the switches say.
+describe('/faq is always indexable', () => {
+  const originalIndexPublicPages = config.indexPublicPages;
+  const originalPublicPagesIndexing = config.publicPagesIndexing;
+
+  afterEach(() => {
+    config.indexPublicPages = originalIndexPublicPages;
+    config.publicPagesIndexing = originalPublicPagesIndexing;
+  });
+
+  it('never sends noindex, for every switch combination, and keeps the FAQPage schema', async () => {
+    const combinations: Array<[boolean, boolean]> = [
+      [false, false],
+      [true, false],
+      [false, true],
+      [true, true],
+    ];
+
+    for (const [indexPublicPages, publicPagesIndexing] of combinations) {
+      config.indexPublicPages = indexPublicPages;
+      config.publicPagesIndexing = publicPagesIndexing;
+
+      const res = await request(app).get('/faq');
+      expect(res.status).toBe(200);
+      expect(res.text).not.toContain(NOINDEX);
+      expect(res.text).toContain('FAQPage');
+    }
+  });
+});

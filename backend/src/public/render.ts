@@ -5,8 +5,6 @@
 // tiny (target: well under 50 KB) so they load fast on a phone. The "Save to my
 // pass" button is a normal link that boots the SPA on demand.
 
-import { pageNoindex } from './indexing';
-
 const SITE_NAME = 'DealPass';
 
 /** Escape a value for safe interpolation into HTML text or attribute context. */
@@ -524,7 +522,10 @@ export const renderFaqPage = (siteUrl = ''): string => {
       description:
         'Answers about how DealPass deals work, what posting costs, how review and redemption work, and how to save deals.',
       canonical: `${base}/faq`,
-      noindex: pageNoindex('/faq'),
+      // The FAQ page is always indexable: it was indexable before the
+      // INDEX_PUBLIC_PAGES switch was added and must stay that way, whatever
+      // INDEX_PUBLIC_PAGES or the thin-page switch says.
+      noindex: false,
       jsonLd,
       alternates: [
         { hreflang: 'en', href: `${base}/faq` },
