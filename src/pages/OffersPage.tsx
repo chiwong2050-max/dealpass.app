@@ -338,11 +338,9 @@ const OffersPage = () => {
             Know a business that should be here? Send them this link.
           </p>
           <div className="flex flex-col sm:flex-row gap-3 justify-center">
-            <a href="/post">
-              <Button data-umami-event="Post a deal" size="lg" className="h-14 px-8 text-lg font-bold w-full sm:w-auto">
-                Post a deal
-              </Button>
-            </a>
+            <Button asChild data-umami-event="Post a deal" size="lg" className="h-14 px-8 text-lg font-bold w-full sm:w-auto">
+              <a href="/post">Post a deal</a>
+            </Button>
             <Button variant="outline" size="lg" className="h-14 px-6" onClick={handleTellBusiness}>
               <Share2 className="w-5 h-5 mr-2" /> Send them this link
             </Button>

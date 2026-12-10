@@ -29,14 +29,13 @@ const Index = () => {
               </p>
 
               <div className="flex flex-col items-center gap-3 pt-2">
-                  <Link to="/post" className="w-full max-w-sm">
-                      <Button
-                          data-umami-event="Post a deal"
-                          className="w-full h-14 text-xl font-bold shadow-xl shadow-blue-200 dark:shadow-none rounded-full bg-blue-600 hover:bg-blue-700 transition-transform active:scale-95"
-                      >
-                          Post a deal
-                      </Button>
-                  </Link>
+                  <Button
+                      asChild
+                      data-umami-event="Post a deal"
+                      className="w-full max-w-sm h-14 text-xl font-bold shadow-xl shadow-blue-200 dark:shadow-none rounded-full bg-blue-600 hover:bg-blue-700 transition-transform active:scale-95"
+                  >
+                      <a href="/post">Post a deal</a>
+                  </Button>
                   <Link to="/offers" className="w-full max-w-sm">
                       <Button
                           data-umami-event="Find deals near me"
@@ -71,11 +70,9 @@ const Index = () => {
                           <span><strong>Customers show the pass</strong> at your counter.</span>
                       </li>
                   </ol>
-                  <Link to="/post" className="inline-block mt-6">
-                      <Button data-umami-event="Post a deal" className="font-bold">
-                          Post a deal
-                      </Button>
-                  </Link>
+                  <Button asChild data-umami-event="Post a deal" className="mt-6 font-bold">
+                      <a href="/post">Post a deal</a>
+                  </Button>
               </div>
 
               <div className="bg-gray-50 dark:bg-gray-800 rounded-2xl p-8">
@@ -150,11 +147,9 @@ const Index = () => {
                           </li>
                       </ul>
                       <div className="flex flex-col sm:flex-row gap-4 pt-2">
-                          <Link to="/post">
-                              <Button data-umami-event="Post a deal" size="lg" className="bg-white text-gray-900 hover:bg-gray-100 font-bold w-full sm:w-auto">
-                                  Post a deal
-                              </Button>
-                          </Link>
+                          <Button asChild data-umami-event="Post a deal" size="lg" className="bg-white text-gray-900 hover:bg-gray-100 font-bold w-full sm:w-auto">
+                              <a href="/post">Post a deal</a>
+                          </Button>
                           <Link to="/how-it-works">
                               <Button variant="outline" size="lg" className="border-gray-700 hover:bg-gray-800 text-white w-full sm:w-auto">
                                   How it works
@@ -185,7 +180,7 @@ const Index = () => {
           <div className="flex flex-wrap justify-center gap-x-6 gap-y-2 text-gray-600 dark:text-gray-300 max-w-3xl mx-auto">
               <Link to="/how-it-works" className="hover:text-blue-600 font-medium">How it works</Link>
               <Link to="/for-businesses" className="hover:text-blue-600 font-medium">For businesses</Link>
-              <Link to="/post" className="hover:text-blue-600 font-medium">Post a deal</Link>
+              <a href="/post" className="hover:text-blue-600 font-medium">Post a deal</a>
               <Link to="/faq" className="hover:text-blue-600 font-medium">FAQ</Link>
               <Link to="/about" className="hover:text-blue-600 font-medium">About</Link>
           </div>

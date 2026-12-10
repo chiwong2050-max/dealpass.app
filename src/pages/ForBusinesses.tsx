@@ -30,11 +30,9 @@ const ForBusinesses = () => {
             your counter.
           </p>
           <div className="pt-2">
-            <a href="/post">
-              <Button data-umami-event="Post a deal" size="lg" className="font-bold">
-                Post a deal
-              </Button>
-            </a>
+            <Button asChild data-umami-event="Post a deal" size="lg" className="font-bold">
+              <a href="/post">Post a deal</a>
+            </Button>
           </div>
         </header>
 
