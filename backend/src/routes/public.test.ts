@@ -139,8 +139,9 @@ describe('GET /deal/:slugId', () => {
     expect(res.text).toContain(formatDate(approvedValidTo));
     expect(res.text).toContain('property="og:title"');
     expect(res.text).toContain('Save to my pass');
-    // No SPA bundle until the visitor taps "Save".
-    expect(res.text).not.toContain('<script');
+    // No SPA bundle until the visitor taps "Save": the only scripts allowed on
+    // the page are the JSON-LD structured-data blocks.
+    expect(res.text).not.toMatch(/<script(?![^>]*type="application\/ld\+json")/);
     expect(Buffer.byteLength(res.text, 'utf8')).toBeLessThan(50 * 1024);
   });
 
@@ -368,6 +369,97 @@ describe('GET /offers/:id', () => {
   it('404s an offer that is still pending moderation', async () => {
     const res = await request(app).get(`/offers/${pendingSlug}`);
     expect(res.status).toBe(404);
+  });
+});
+
+// SEO doctor 2026-12-11: JSON-LD that fits each page type. Every page carries a
+// BreadcrumbList, plus ItemList / LocalBusiness / Place / Offer / FAQPage only
+// where the content really is that. No ratings or review scores anywhere.
+describe('structured data (JSON-LD)', () => {
+  const jsonLdBlocks = (html: string): any[] =>
+    [...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map((m) =>
+      JSON.parse(m[1])
+    );
+
+  const typesOf = (html: string): string[] => {
+    const types: string[] = [];
+    const collect = (value: any): void => {
+      if (!value || typeof value !== 'object') return;
+      if (Array.isArray(value)) {
+        value.forEach(collect);
+        return;
+      }
+      if (typeof value['@type'] === 'string') types.push(value['@type']);
+      if (Array.isArray(value['@graph'])) value['@graph'].forEach(collect);
+    };
+    jsonLdBlocks(html).forEach(collect);
+    return types;
+  };
+
+  const sampledPaths = () => [
+    '/',
+    '/offers',
+    `/offers/${approvedOfferId}`,
+    `/deal/${approvedSlug}`,
+    `/biz/${businessId}`,
+    '/deals/AU/Bendigo',
+    '/faq',
+  ];
+
+  it('embeds valid, parseable JSON-LD with a BreadcrumbList on every sampled page', async () => {
+    for (const path of sampledPaths()) {
+      const res = await request(app).get(path);
+      expect(res.status, path).toBe(200);
+
+      // JSON.parse throws if any block is malformed, so this validates it.
+      const blocks = jsonLdBlocks(res.text);
+      expect(blocks.length, path).toBeGreaterThan(0);
+      for (const block of blocks) {
+        expect(block['@context'], path).toBe('https://schema.org');
+      }
+      expect(typesOf(res.text), path).toContain('BreadcrumbList');
+    }
+  });
+
+  it('uses the schema that matches each page type', async () => {
+    const home = await request(app).get('/');
+    expect(typesOf(home.text)).toContain('WebSite');
+    expect(typesOf(home.text)).toContain('ItemList');
+
+    const offers = await request(app).get('/offers');
+    expect(typesOf(offers.text)).toContain('ItemList');
+
+    const offer = await request(app).get(`/offers/${approvedOfferId}`);
+    expect(typesOf(offer.text)).toContain('Offer');
+    expect(typesOf(offer.text)).toContain('LocalBusiness');
+
+    const deal = await request(app).get(`/deal/${approvedSlug}`);
+    expect(typesOf(deal.text)).toContain('Offer');
+
+    const biz = await request(app).get(`/biz/${businessId}`);
+    expect(typesOf(biz.text)).toContain('LocalBusiness');
+
+    const city = await request(app).get('/deals/AU/Bendigo');
+    expect(typesOf(city.text)).toContain('Place');
+
+    const faq = await request(app).get('/faq');
+    expect(typesOf(faq.text)).toContain('FAQPage');
+  });
+
+  it('never emits ratings or review scores (there are none to prove)', async () => {
+    for (const path of ['/', `/offers/${approvedOfferId}`, `/deal/${approvedSlug}`, '/faq']) {
+      const res = await request(app).get(path);
+      expect(res.text, path).not.toContain('aggregateRating');
+      expect(res.text, path).not.toContain('reviewCount');
+      expect(res.text, path).not.toContain('ratingValue');
+    }
+  });
+
+  it('keeps a BreadcrumbList on an expired deal page but drops the Offer schema', async () => {
+    const res = await request(app).get(`/deal/${expiredSlug}`);
+    const types = typesOf(res.text);
+    expect(types).toContain('BreadcrumbList');
+    expect(types).not.toContain('Offer');
   });
 });
 

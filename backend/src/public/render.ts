@@ -5,6 +5,8 @@
 // tiny (target: well under 50 KB) so they load fast on a phone. The "Save to my
 // pass" button is a normal link that boots the SPA on demand.
 
+import { breadcrumbList, faqPage, serialiseJsonLd, type Crumb } from './structuredData';
+
 const SITE_NAME = 'DealPass';
 
 /** Escape a value for safe interpolation into HTML text or attribute context. */
@@ -27,8 +29,16 @@ export interface PageMeta {
   image?: string | null;
   /** When true, emit <meta name="robots" content="noindex">. */
   noindex: boolean;
-  /** Optional JSON-LD string, embedded on this page only (e.g. FAQPage). */
-  jsonLd?: string;
+  /**
+   * Optional JSON-LD, embedded on this page only (e.g. Offer, LocalBusiness).
+   * A BreadcrumbList is always added automatically from `breadcrumbs`.
+   */
+  jsonLd?: string | string[];
+  /**
+   * The visible path from the home page to this page, used to build a
+   * BreadcrumbList. When omitted a single "Home" crumb is used.
+   */
+  breadcrumbs?: Crumb[];
   /**
    * Optional hreflang alternates. Only real, finished translations are listed,
    * so a page whose translation is unfinished is simply left out.
@@ -108,6 +118,36 @@ const DP_CSS = `
 }
 `;
 
+/** The origin of a canonical URL, or '' when it is not an absolute URL. */
+const originOf = (canonical: string): string => {
+  try {
+    return new URL(canonical).origin;
+  } catch {
+    return '';
+  }
+};
+
+/** The crumbs for a page, defaulting to a single "Home" crumb. */
+const crumbsFor = (meta: PageMeta): Crumb[] => {
+  if (meta.breadcrumbs && meta.breadcrumbs.length) return meta.breadcrumbs;
+  const origin = originOf(meta.canonical);
+  return [{ name: 'Home', url: origin ? `${origin}/` : '/' }];
+};
+
+/**
+ * Every page gets a BreadcrumbList, plus any page-specific JSON-LD (Offer,
+ * LocalBusiness, Place, ItemList, FAQPage). Returned as ready-to-embed
+ * <script> strings.
+ */
+const jsonLdScripts = (meta: PageMeta): string[] => {
+  const blocks: string[] = [serialiseJsonLd(breadcrumbList(crumbsFor(meta)))];
+  const extra = meta.jsonLd ? (Array.isArray(meta.jsonLd) ? meta.jsonLd : [meta.jsonLd]) : [];
+  for (const block of extra) {
+    if (block) blocks.push(block);
+  }
+  return blocks.map((block) => `<script type="application/ld+json">${block}</script>`);
+};
+
 const renderPage = (meta: PageMeta, body: string): string => {
   const image = meta.image
     ? `
@@ -118,10 +158,10 @@ const renderPage = (meta: PageMeta, body: string): string => {
 <meta name="twitter:card" content="summary" />`;
 
   const robots = meta.noindex ? '<meta name="robots" content="noindex" />' : '';
-  // Structured data is only emitted when a page explicitly provides it.
-  const jsonLd = meta.jsonLd
-    ? `\n<script type="application/ld+json">${meta.jsonLd}</script>`
-    : '';
+  // Every page carries a BreadcrumbList, plus any page-specific structured data.
+  const jsonLd = jsonLdScripts(meta)
+    .map((script) => `\n${script}`)
+    .join('');
   // hreflang alternates, listing only real translations.
   const alternates = (meta.alternates || [])
     .map((a) => `\n<link rel="alternate" hreflang="${escapeHtml(a.hreflang)}" href="${escapeHtml(a.href)}" />`)
@@ -506,15 +546,7 @@ export const renderFaqPage = (siteUrl = ''): string => {
   <a class="cta alt" href="/post">Post a deal</a></p>
 </div>`;
 
-  const jsonLd = JSON.stringify({
-    '@context': 'https://schema.org',
-    '@type': 'FAQPage',
-    mainEntity: FAQ_ITEMS.map((item) => ({
-      '@type': 'Question',
-      name: item.question,
-      acceptedAnswer: { '@type': 'Answer', text: item.answer },
-    })),
-  });
+  const jsonLd = serialiseJsonLd(faqPage(FAQ_ITEMS));
 
   return renderPage(
     {
@@ -527,6 +559,10 @@ export const renderFaqPage = (siteUrl = ''): string => {
       // INDEX_PUBLIC_PAGES or the thin-page switch says.
       noindex: false,
       jsonLd,
+      breadcrumbs: [
+        { name: 'Home', url: `${base}/` },
+        { name: 'Frequently asked questions', url: `${base}/faq` },
+      ],
       alternates: [
         { hreflang: 'en', href: `${base}/faq` },
         { hreflang: 'x-default', href: `${base}/faq` },
@@ -604,7 +640,8 @@ const injectIntoShell = (shell: string, meta: PageMeta, body: string): string =>
   // Exactly one robots directive per page.
   html = html.replace(/<meta\s+name="robots"[^>]*>\s*/i, '');
   if (meta.noindex) extra.push(`<meta name="robots" content="noindex" />`);
-  if (meta.jsonLd) extra.push(`<script type="application/ld+json">${meta.jsonLd}</script>`);
+  // A BreadcrumbList on every page, plus any page-specific structured data.
+  for (const script of jsonLdScripts(meta)) extra.push(script);
   for (const alt of meta.alternates || []) {
     extra.push(
       `<link rel="alternate" hreflang="${escapeHtml(alt.hreflang)}" href="${escapeHtml(alt.href)}" />`

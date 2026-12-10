@@ -23,6 +23,7 @@ import {
   renderTextPage,
 } from '../public/render';
 import type { TextPageInput } from '../public/render';
+import { itemList, localBusiness, place, serialiseJsonLd } from '../public/structuredData';
 import { pageNoindex } from '../public/indexing';
 
 const router = Router();
@@ -232,18 +233,16 @@ const offersQuery = {
 // shoppers and businesses, the newest live deals (or the honest empty state),
 // and WebSite + Organization structured data.
 router.get('/', async (_req: Request, res: Response) => {
-  const meta = {
-    title: 'Post your first deal free - DealPass',
-    description:
-      'Local businesses post a deal on DealPass for free: we review it, it goes live, and customers show a pass on their phone. Shoppers can find deals near them.',
-    canonical: `${siteUrl}/`,
-    image: OG_IMAGE,
-    noindex: pageNoindex('/'),
-    alternates: [
-      { hreflang: 'en', href: `${siteUrl}/` },
-      { hreflang: 'x-default', href: `${siteUrl}/` },
-    ],
-    jsonLd: JSON.stringify({
+  let offers: any[] = [];
+  try {
+    offers = await prisma.offer.findMany({ where: liveWhere(), ...offersQuery, take: 6 });
+  } catch {
+    offers = [];
+  }
+
+  const links = offers.map(offerLink);
+  const structured: string[] = [
+    serialiseJsonLd({
       '@context': 'https://schema.org',
       '@graph': [
         { '@type': 'WebSite', name: 'DealPass', url: siteUrl },
@@ -255,16 +254,30 @@ router.get('/', async (_req: Request, res: Response) => {
         },
       ],
     }),
-  };
-
-  let offers: any[] = [];
-  try {
-    offers = await prisma.offer.findMany({ where: liveWhere(), ...offersQuery, take: 6 });
-  } catch {
-    offers = [];
+  ];
+  // The home page lists the newest live deals, so an ItemList describes it.
+  if (links.length) {
+    structured.push(
+      serialiseJsonLd(itemList('Newest deals on DealPass', links.map((o) => ({ name: o.title, url: `${siteUrl}${o.url}` }))))
+    );
   }
 
-  sendHtml(res, renderHomePage({ meta, offers: offers.map(offerLink) }, loadShell()));
+  const meta = {
+    title: 'Post your first deal free - DealPass',
+    description:
+      'Local businesses post a deal on DealPass for free: we review it, it goes live, and customers show a pass on their phone. Shoppers can find deals near them.',
+    canonical: `${siteUrl}/`,
+    image: OG_IMAGE,
+    noindex: pageNoindex('/'),
+    breadcrumbs: [{ name: 'Home', url: `${siteUrl}/` }],
+    alternates: [
+      { hreflang: 'en', href: `${siteUrl}/` },
+      { hreflang: 'x-default', href: `${siteUrl}/` },
+    ],
+    jsonLd: structured,
+  };
+
+  sendHtml(res, renderHomePage({ meta, offers: links }, loadShell()));
 });
 
 // GET /offers - real active offers, paged with real page numbers, plus a plain
@@ -310,6 +323,7 @@ router.get('/offers', async (req: Request, res: Response) => {
   }
 
   const pageCount = Math.max(1, Math.ceil(total / perPage));
+  const links = offers.map(offerLink);
 
   sendHtml(
     res,
@@ -322,10 +336,25 @@ router.get('/offers', async (req: Request, res: Response) => {
           canonical: `${siteUrl}/offers`,
           image: OG_IMAGE,
           noindex: pageNoindex('/offers'),
+          breadcrumbs: [
+            { name: 'Home', url: `${siteUrl}/` },
+            { name: 'Local deals near you', url: `${siteUrl}/offers` },
+          ],
+          // The page lists real deals, so an ItemList describes what is shown.
+          jsonLd: links.length
+            ? [
+                serialiseJsonLd(
+                  itemList(
+                    location ? `Local deals near ${location}` : 'Local deals near you',
+                    links.map((o) => ({ name: o.title, url: `${siteUrl}${o.url}` }))
+                  )
+                ),
+              ]
+            : undefined,
         },
         location,
         cities,
-        offers: offers.map(offerLink),
+        offers: links,
         page,
         pageCount,
         total,
@@ -350,17 +379,31 @@ router.get('/offers/:id', async (req: Request, res: Response) => {
 
     const jsonLd = expired
       ? undefined
-      : JSON.stringify({
-          '@context': 'https://schema.org',
-          '@type': 'Offer',
-          name: offer.title,
-          description,
-          url: `${siteUrl}/offers/${offer.id}`,
-          validFrom: offer.validFrom.toISOString().slice(0, 10),
-          validThrough: offer.validTo.toISOString().slice(0, 10),
-          seller: { '@type': 'Organization', name: businessName },
-          ...(area ? { areaServed: area } : {}),
-        });
+      : [
+          serialiseJsonLd({
+            '@context': 'https://schema.org',
+            '@type': 'Offer',
+            name: offer.title,
+            description,
+            url: `${siteUrl}/offers/${offer.id}`,
+            validFrom: offer.validFrom.toISOString().slice(0, 10),
+            validThrough: offer.validTo.toISOString().slice(0, 10),
+            seller: { '@type': 'Organization', name: businessName },
+            ...(area ? { areaServed: area } : {}),
+          }),
+          // The merchant really exists and has its own page.
+          serialiseJsonLd(
+            localBusiness({
+              name: businessName,
+              url: `${siteUrl}/biz/${offer.businessId}`,
+              description: (offer.business?.description || '').slice(0, 300) || undefined,
+              telephone: (offer.business as any)?.phone || null,
+              image: offer.business?.logoUrl || offer.business?.coverImageUrl || null,
+              city: offer.business?.city || offer.city || null,
+              country: offer.business?.country || offer.country || null,
+            })
+          ),
+        ];
 
     sendHtml(
       res,
@@ -372,6 +415,11 @@ router.get('/offers/:id', async (req: Request, res: Response) => {
             canonical: `${siteUrl}/offers/${offer.id}`,
             image: offer.imageUrl || null,
             noindex: pageNoindex(`/offers/${offer.id}`, expired),
+            breadcrumbs: [
+              { name: 'Home', url: `${siteUrl}/` },
+              { name: 'Local deals near you', url: `${siteUrl}/offers` },
+              { name: offer.title, url: `${siteUrl}/offers/${offer.id}` },
+            ],
             jsonLd,
           },
           title: offer.title,
@@ -402,6 +450,10 @@ const ABOUT_PAGE: TextPageInput = {
     canonical: `${siteUrl}/about`,
     image: OG_IMAGE,
     noindex: pageNoindex('/about'),
+    breadcrumbs: [
+      { name: 'Home', url: `${siteUrl}/` },
+      { name: 'What is DealPass?', url: `${siteUrl}/about` },
+    ],
     alternates: [
       { hreflang: 'en', href: `${siteUrl}/about` },
       { hreflang: 'x-default', href: `${siteUrl}/about` },
@@ -438,6 +490,10 @@ const TERMS_PAGE: TextPageInput = {
     canonical: `${siteUrl}/terms`,
     image: OG_IMAGE,
     noindex: pageNoindex('/terms'),
+    breadcrumbs: [
+      { name: 'Home', url: `${siteUrl}/` },
+      { name: 'Terms of Service', url: `${siteUrl}/terms` },
+    ],
   },
   heading: 'Terms of Service',
   intro: 'Deals are listed by merchants and used at your own risk.',
@@ -484,6 +540,10 @@ const PRIVACY_PAGE: TextPageInput = {
     canonical: `${siteUrl}/privacy`,
     image: OG_IMAGE,
     noindex: pageNoindex('/privacy'),
+    breadcrumbs: [
+      { name: 'Home', url: `${siteUrl}/` },
+      { name: 'Privacy Policy', url: `${siteUrl}/privacy` },
+    ],
   },
   heading: 'Privacy Policy',
   intro:
@@ -536,6 +596,10 @@ const CONTACT_PAGE: TextPageInput = {
     canonical: `${siteUrl}/contact`,
     image: OG_IMAGE,
     noindex: pageNoindex('/contact'),
+    breadcrumbs: [
+      { name: 'Home', url: `${siteUrl}/` },
+      { name: 'Contact Us', url: `${siteUrl}/contact` },
+    ],
   },
   heading: 'Contact Us',
   intro:
@@ -573,6 +637,10 @@ const HOW_IT_WORKS_PAGE: TextPageInput = {
     canonical: `${siteUrl}/how-it-works`,
     image: OG_IMAGE,
     noindex: pageNoindex('/how-it-works'),
+    breadcrumbs: [
+      { name: 'Home', url: `${siteUrl}/` },
+      { name: 'How DealPass works', url: `${siteUrl}/how-it-works` },
+    ],
     alternates: [
       { hreflang: 'en', href: `${siteUrl}/how-it-works` },
       { hreflang: 'x-default', href: `${siteUrl}/how-it-works` },
@@ -637,6 +705,10 @@ const FOR_BUSINESSES_PAGE: TextPageInput = {
     canonical: `${siteUrl}/for-businesses`,
     image: OG_IMAGE,
     noindex: pageNoindex('/for-businesses'),
+    breadcrumbs: [
+      { name: 'Home', url: `${siteUrl}/` },
+      { name: 'For local businesses', url: `${siteUrl}/for-businesses` },
+    ],
   },
   heading: 'For local businesses',
   intro:
@@ -684,6 +756,11 @@ const COUNTER_CARD_PAGE: TextPageInput = {
     canonical: `${siteUrl}/for-businesses/counter-card`,
     image: OG_IMAGE,
     noindex: pageNoindex('/for-businesses/counter-card'),
+    breadcrumbs: [
+      { name: 'Home', url: `${siteUrl}/` },
+      { name: 'For local businesses', url: `${siteUrl}/for-businesses` },
+      { name: 'Printable counter card', url: `${siteUrl}/for-businesses/counter-card` },
+    ],
   },
   heading: 'Printable counter card',
   intro:
@@ -773,6 +850,36 @@ router.get('/deal/:slugId', async (req: Request, res: Response) => {
         canonical: `${siteUrl}${dealPath(offer)}`,
         image: offer.imageUrl || null,
         noindex: pageNoindex(dealPath(offer), expired),
+        breadcrumbs: [
+          { name: 'Home', url: `${siteUrl}/` },
+          { name: 'Local deals near you', url: `${siteUrl}/offers` },
+          { name: title, url: `${siteUrl}${dealPath(offer)}` },
+        ],
+        jsonLd: expired
+          ? undefined
+          : [
+              serialiseJsonLd({
+                '@context': 'https://schema.org',
+                '@type': 'Offer',
+                name: title,
+                description: (offer.shortDescription || offer.longDescription || '').slice(0, 300),
+                url: `${siteUrl}${dealPath(offer)}`,
+                validFrom: offer.validFrom.toISOString().slice(0, 10),
+                validThrough: offer.validTo.toISOString().slice(0, 10),
+                seller: { '@type': 'Organization', name: businessName },
+                ...(areaOf(offer) ? { areaServed: areaOf(offer) } : {}),
+              }),
+              serialiseJsonLd(
+                localBusiness({
+                  name: businessName,
+                  url: `${siteUrl}/biz/${offer.businessId}`,
+                  telephone: (offer.business as any)?.phone || null,
+                  image: offer.business?.logoUrl || offer.business?.coverImageUrl || null,
+                  city: offer.business?.city || offer.city || null,
+                  country: offer.business?.country || offer.country || null,
+                })
+              ),
+            ],
       },
       saveUrl: `/offers/${offer.id}`,
       phone: (offer.business as any)?.phone || null,
@@ -797,6 +904,7 @@ router.get('/biz/:slug', async (req: Request, res: Response) => {
       take: 50,
     });
 
+    const businessUrl = `${siteUrl}/biz/${business.id}`;
     const html = renderBusinessPage({
       businessName: business.tradingName,
       area: [business.city, business.country].filter(Boolean).join(', '),
@@ -806,9 +914,27 @@ router.get('/biz/:slug', async (req: Request, res: Response) => {
       meta: {
         title: `${business.tradingName} | DealPass`,
         description: (business.description || `Deals from ${business.tradingName}`).slice(0, 160),
-        canonical: `${siteUrl}/biz/${business.id}`,
+        canonical: businessUrl,
         image: business.coverImageUrl || business.logoUrl || null,
         noindex: pageNoindex(`/biz/${business.id}`),
+        breadcrumbs: [
+          { name: 'Home', url: `${siteUrl}/` },
+          { name: business.tradingName, url: businessUrl },
+        ],
+        // This page is a real business with its own address and phone.
+        jsonLd: [
+          serialiseJsonLd(
+            localBusiness({
+              name: business.tradingName,
+              url: businessUrl,
+              description: (business.description || '').slice(0, 300) || undefined,
+              telephone: business.phone || null,
+              image: business.coverImageUrl || business.logoUrl || null,
+              city: business.city || null,
+              country: business.country || null,
+            })
+          ),
+        ],
       },
       phone: business.phone || null,
     });
@@ -833,6 +959,8 @@ router.get('/deals/:country/:city', async (req: Request, res: Response) => {
     });
 
     const postUrl = `/post?city=${encodeURIComponent(city)}&source=city-page`;
+    const cityUrl = `${siteUrl}/deals/${encodeURIComponent(country)}/${encodeURIComponent(city)}`;
+    const links = deals.map((d) => ({ name: d.title, url: `${siteUrl}${dealPath(d)}` }));
 
     const html = renderCityPage({
       country,
@@ -847,9 +975,20 @@ router.get('/deals/:country/:city', async (req: Request, res: Response) => {
       meta: {
         title: `Deals in ${city} - DealPass`,
         description: `Live local deals in ${city}, ${country}. Updated daily.`,
-        canonical: `${siteUrl}/deals/${encodeURIComponent(country)}/${encodeURIComponent(city)}`,
+        canonical: cityUrl,
         image: null,
         noindex: pageNoindex(`/deals/${country}/${city}`),
+        breadcrumbs: [
+          { name: 'Home', url: `${siteUrl}/` },
+          { name: `Deals in ${city}`, url: cityUrl },
+        ],
+        // The page is about a real place, and lists the live deals there.
+        jsonLd: [
+          serialiseJsonLd(place({ name: `${city}, ${country}`, url: cityUrl, country })),
+          ...(links.length
+            ? [serialiseJsonLd(itemList(`Deals in ${city}`, links))]
+            : []),
+        ],
       },
     });
 
@@ -899,6 +1038,10 @@ router.get('/post', (req: Request, res: Response) => {
       canonical: `${siteUrl}/post`,
       image: OG_IMAGE,
       noindex: pageNoindex('/post'),
+      breadcrumbs: [
+        { name: 'Home', url: `${siteUrl}/` },
+        { name: 'Post a deal', url: `${siteUrl}/post` },
+      ],
     },
   });
 
@@ -929,6 +1072,10 @@ router.post('/post', async (req: Request, res: Response) => {
           description: 'Post a free local deal.',
           canonical: `${siteUrl}/post`,
           noindex: pageNoindex('/post'),
+          breadcrumbs: [
+            { name: 'Home', url: `${siteUrl}/` },
+            { name: 'Post a deal', url: `${siteUrl}/post` },
+          ],
         },
         heading: 'We could not post that',
         message,
@@ -1047,6 +1194,10 @@ router.post('/post', async (req: Request, res: Response) => {
           description: 'Your deal is in review.',
           canonical: `${siteUrl}/post`,
           noindex: pageNoindex('/post'),
+          breadcrumbs: [
+            { name: 'Home', url: `${siteUrl}/` },
+            { name: 'Post a deal', url: `${siteUrl}/post` },
+          ],
         },
         heading: 'Thanks - your deal is in review',
         message: `We have queued "${finalTitle}" (ref ${offerId.slice(0, 8)}) for review. We emailed a sign-in link to ${email} so you can manage it.`,
