@@ -465,16 +465,42 @@ const ABOUT_PAGE: TextPageInput = {
   sections: [
     {
       heading: 'Our mission',
-      paragraphs: ['Connect local.'],
+      paragraphs: [
+        'DealPass connects people with real deals from nearby businesses. We make it simple for a local cafe, salon, gym or family activity to reach new customers, and simple for shoppers to save money on everyday outings.',
+      ],
       bullets: [
-        'For users: unlock coupons with credits, show them at the business, and save money on everyday outings. No upfront subscription fee to start.',
+        'For shoppers: unlock coupons with credits, show them at the business, and save money on everyday outings. There is no upfront subscription fee to start.',
         'For businesses: attract new and repeat customers with trackable offers. Each promotion gets its own public link and QR code.',
       ],
     },
     {
-      heading: 'How DealPass works',
+      heading: 'What DealPass is',
       paragraphs: [
-        'DealPass is a discovery platform. Deals are listed by the merchants themselves, and any purchase, booking or redemption is made directly with the merchant. DealPass does not sell the products or services.',
+        'DealPass is a discovery platform, not a shop. Businesses post their own offers directly, and every listing links back to the business that created it. When you find a deal you like, you save it to your pass and show the coupon or QR code when you pay. The business applies the discount and takes payment directly. DealPass does not sell the products or services and is not part of the sale.',
+      ],
+    },
+    {
+      heading: 'How it works',
+      paragraphs: [
+        'Every deal is posted by the business itself and checked by a person before it goes live, so listings stay family-safe and honest. A deal only appears once it has been approved. From there you can browse deals near you, save one to your pass, and show it at the counter when you pay.',
+      ],
+    },
+    {
+      heading: 'Where our deals come from',
+      paragraphs: [
+        'Every deal on DealPass is posted by a real business. We do not invent deals, write fake reviews or publish made-up listings, and we do not show star ratings or review scores. What you see is what a business has chosen to offer. If a deal looks wrong or has expired, tell us and we will look into it.',
+      ],
+    },
+    {
+      heading: 'Family-safe by design',
+      paragraphs: [
+        'DealPass is built to be family-friendly. Offers are reviewed by a person before they go live, and we keep the site free of adult content and anything unsuitable for a general audience.',
+      ],
+    },
+    {
+      heading: 'Honest and private',
+      paragraphs: [
+        'We keep data collection to the minimum needed to run the service and we never sell your personal data. You can read the details in our Privacy Policy, see the terms that apply when you use DealPass in our Terms of Service, and reach us any time through our Contact page.',
       ],
     },
   ],
@@ -561,15 +587,35 @@ const PRIVACY_PAGE: TextPageInput = {
       ],
     },
     {
-      heading: '2. Cookies and local storage',
+      heading: '2. Cookies and similar technologies',
+      paragraphs: ['Here is what DealPass and its partners may store on your device, and why:'],
+      bullets: [
+        'Saved settings and favourites: your chosen region, language and the deals you save are kept in your browser storage, on your own device.',
+        'Sign-in: a session token in your browser storage keeps you signed in between visits.',
+        'Analytics: we use privacy-respecting, cookieless analytics that count page views in aggregate. It does not use cookies and does not identify you personally.',
+        'Advertising: if you see advertising on DealPass, Google and its partners may set cookies or similar technologies to serve and measure ads, as described under "Advertising and cookies" below.',
+      ],
+    },
+    {
+      heading: 'Advertising and cookies',
       paragraphs: [
-        'We use your browser local storage to keep you signed in and to remember basic preferences such as your chosen region and language. We do not use advertising cookies and we do not run third-party ad trackers on this site.',
+        'DealPass may show advertising, for example Google AdSense, and we will keep this page up to date.',
+        'Third-party vendors, including Google, use cookies and similar technologies to serve ads based on your prior visits to this website or other websites.',
+        "Google's use of advertising cookies enables it and its partners to serve ads to you based on your visits to this site and/or other sites on the Internet.",
+        'You can opt out of personalised advertising by visiting Google Ads Settings at https://adssettings.google.com. You can also opt out of some third-party vendors\' use of cookies for personalised advertising at https://www.aboutads.info/choices/, and https://optout.networkadvertising.org works too. For more on how Google uses information from sites or apps that use its services, see https://policies.google.com/technologies/partner-sites.',
+        'You can also block or delete cookies in your browser settings. Doing so may make some features, such as saved items, work less well.',
+      ],
+    },
+    {
+      heading: 'Visitors in the EEA, UK and Switzerland',
+      paragraphs: [
+        'Where the law requires it, we only use advertising and cookies after you give consent. That means visitors in the EEA, the UK and Switzerland are asked for consent before any advertising cookies are set, and you can change or withdraw your consent at any time.',
       ],
     },
     {
       heading: '3. How we use your data',
       paragraphs: [
-        'Your data is used only to operate the service: to authenticate you, display your offers and redemptions, verify coupons with the business that issued them, and credit referrals. We do not sell or rent your personal data, and we do not share it with advertisers.',
+        'Your data is used only to operate the service: to authenticate you, display your offers and redemptions, verify coupons with the business that issued them, and credit referrals. We do not sell or rent your personal data, and we do not share your account details with advertisers. Advertising partners may set their own cookies as described under "Advertising and cookies".',
       ],
     },
     {
@@ -579,13 +625,14 @@ const PRIVACY_PAGE: TextPageInput = {
       ],
     },
     {
-      heading: '5. Contact us',
+      heading: '5. Contact',
       paragraphs: [
-        'Questions about this policy or your data? Use our contact page and we will be happy to help.',
+        'Questions about this policy, advertising or your data? Email support@dealpass.app or use our contact page and we will be happy to help.',
       ],
     },
   ],
   cta: { label: 'Contact us', href: '/contact' },
+  note: `Last updated: ${formatDate(new Date())}.`,
 };
 
 const CONTACT_PAGE: TextPageInput = {
@@ -603,24 +650,41 @@ const CONTACT_PAGE: TextPageInput = {
   },
   heading: 'Contact Us',
   intro:
-    'We are happy to help with any question about DealPass, your account, or your business listing. Pick the option below that fits best.',
+    'We are happy to help with any question about DealPass, your account, or your business listing. Pick the option below that fits best, or email us directly.',
   sections: [
     {
-      heading: 'Fastest: AI Concierge',
+      heading: 'Email support',
+      paragraphs: [
+        'The best way to reach a person is email: write to support@dealpass.app and we will get back to you as soon as we can. To help us answer quickly, please include the following where it applies:',
+      ],
+      bullets: [
+        'The email address on your account, if your question is about your account.',
+        'The deal or business name and a link to the page, if your question is about a specific offer.',
+        'A short description of the issue, and a screenshot if that makes it clearer.',
+      ],
+    },
+    {
+      heading: 'Quick answers',
       paragraphs: [
         'Have a quick question? Use the AI Concierge chat in the bottom-right corner of any page. It answers common questions about deals, credits and redemptions instantly.',
       ],
     },
     {
-      heading: 'Email support',
+      heading: 'Businesses: report or change an offer',
       paragraphs: [
-        'For account, privacy or billing questions, email us at support@dealpass.app and we will get back to you as soon as we can.',
+        'Businesses can ask us to change or remove an offer at any time. Email support@dealpass.app with a link to the deal and what you would like changed, and we will update it or take it down. If a shopper tells you a deal did not work as described, let us know and we will look into it.',
       ],
     },
     {
-      heading: 'Businesses',
+      heading: 'Businesses: list your business',
       paragraphs: [
-        'Want to list your business and publish offers? Post your first deal free from the post a deal page.',
+        'Want to list your business and publish offers? Post your first deal free from the post a deal page - posting is free today.',
+      ],
+    },
+    {
+      heading: 'More about DealPass',
+      paragraphs: [
+        'You can learn more on our About page, read the Privacy Policy, and see the Terms of Service that apply when you use DealPass. The links to those pages are in the footer of every page.',
       ],
     },
   ],

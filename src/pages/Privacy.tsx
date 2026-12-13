@@ -1,7 +1,7 @@
 import React from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, Shield, Lock, Mail, Cookie, Trash2 } from 'lucide-react';
+import { ArrowLeft, Shield, Lock, Mail, Cookie, Trash2, Megaphone, Globe } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 
 const Privacy = () => {
@@ -44,12 +44,55 @@ const Privacy = () => {
 
                 <section>
                     <h2 className="text-xl font-bold text-gray-900 dark:text-white mb-2 flex items-center gap-2">
-                        <Cookie className="h-5 w-5 text-primary" /> 2. Cookies and local storage
+                        <Cookie className="h-5 w-5 text-primary" /> 2. Cookies and similar technologies
+                    </h2>
+                    <p>Here is what DealPass and its partners may store on your device, and why:</p>
+                    <ul className="list-disc pl-6 mt-2 space-y-1">
+                        <li><strong>Saved settings and favourites:</strong> your chosen region, language and the deals you save are kept in your browser storage, on your own device.</li>
+                        <li><strong>Sign-in:</strong> a session token in your browser storage keeps you signed in between visits.</li>
+                        <li><strong>Analytics:</strong> we use privacy-respecting, cookieless analytics that count page views in aggregate. It does not use cookies and does not identify you personally.</li>
+                        <li><strong>Advertising:</strong> if you see advertising on DealPass, Google and its partners may set cookies or similar technologies to serve and measure ads, as described under "Advertising and cookies" below.</li>
+                    </ul>
+                </section>
+
+                <section>
+                    <h2 className="text-xl font-bold text-gray-900 dark:text-white mb-2 flex items-center gap-2">
+                        <Megaphone className="h-5 w-5 text-primary" /> Advertising and cookies
                     </h2>
                     <p>
-                        We use your browser's local storage to keep you signed in and to remember basic
-                        preferences (such as your chosen region and language). We do not use advertising
-                        cookies and we do not run third-party ad trackers on this site.
+                        DealPass may show advertising, for example Google AdSense, and we will keep this page up to date.
+                    </p>
+                    <p className="mt-3">
+                        Third-party vendors, including Google, use cookies and similar technologies to serve ads based
+                        on your prior visits to this website or other websites.
+                    </p>
+                    <p className="mt-3">
+                        Google's use of advertising cookies enables it and its partners to serve ads to you based on
+                        your visits to this site and/or other sites on the Internet.
+                    </p>
+                    <p className="mt-3">
+                        You can opt out of personalised advertising by visiting{' '}
+                        <a href="https://adssettings.google.com" target="_blank" rel="noopener" className="text-blue-600 underline dark:text-blue-400">Google Ads Settings</a>. You can
+                        also opt out of some third-party vendors' use of cookies for personalised advertising at{' '}
+                        <a href="https://www.aboutads.info/choices/" target="_blank" rel="noopener" className="text-blue-600 underline dark:text-blue-400">aboutads.info/choices</a>, and{' '}
+                        <a href="https://optout.networkadvertising.org" target="_blank" rel="noopener" className="text-blue-600 underline dark:text-blue-400">optout.networkadvertising.org</a> works
+                        too. For more on how Google uses information from sites or apps that use its services, see{' '}
+                        <a href="https://policies.google.com/technologies/partner-sites" target="_blank" rel="noopener" className="text-blue-600 underline dark:text-blue-400">How Google uses information from sites or apps that use our services</a>.
+                    </p>
+                    <p className="mt-3">
+                        You can also block or delete cookies in your browser settings. Doing so may make some features,
+                        such as saved items, work less well.
+                    </p>
+                </section>
+
+                <section>
+                    <h2 className="text-xl font-bold text-gray-900 dark:text-white mb-2 flex items-center gap-2">
+                        <Globe className="h-5 w-5 text-primary" /> Visitors in the EEA, UK and Switzerland
+                    </h2>
+                    <p>
+                        Where the law requires it, we only use advertising and cookies after you give consent. That means
+                        visitors in the EEA, the UK and Switzerland are asked for consent before any advertising cookies
+                        are set, and you can change or withdraw your consent at any time.
                     </p>
                 </section>
 
@@ -60,8 +103,9 @@ const Privacy = () => {
                     <p>
                         Your data is used only to operate the service: to authenticate you, to display your
                         offers and redemptions, to verify coupons with the business that issued them, and to
-                        credit referrals. We do not sell or rent your personal data to anyone, and we do not
-                        share it with advertisers.
+                        credit referrals. We do not sell or rent your personal data, and we do not share your
+                        account details with advertisers. Advertising partners may set their own cookies as
+                        described under "Advertising and cookies".
                     </p>
                 </section>
 
@@ -77,9 +121,11 @@ const Privacy = () => {
                 </section>
 
                 <section>
-                    <h2 className="text-xl font-bold text-gray-900 dark:text-white mb-2">5. Contact us</h2>
+                    <h2 className="text-xl font-bold text-gray-900 dark:text-white mb-2">5. Contact</h2>
                     <p>
-                        Questions about this policy or your data? Please reach out through our{' '}
+                        Questions about this policy, advertising or your data? Email us at{' '}
+                        <a href="mailto:support@dealpass.app" className="text-blue-600 underline dark:text-blue-400">support@dealpass.app</a>{' '}
+                        or use our{' '}
                         <Link to="/contact" className="text-blue-600 underline dark:text-blue-400">contact page</Link>{' '}
                         and we will be happy to help.
                     </p>

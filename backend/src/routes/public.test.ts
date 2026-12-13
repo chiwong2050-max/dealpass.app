@@ -463,6 +463,55 @@ describe('structured data (JSON-LD)', () => {
   });
 });
 
+// AdSense readiness (13 Dec 2026): the legal pages must carry the required
+// wording in the server HTML (no JavaScript needed), and every page must link
+// to the legal pages in a discreet footer.
+describe('AdSense readiness content', () => {
+  const textOf = (html: string): string =>
+    html
+      .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+      .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+      .replace(/<[^>]*>/g, ' ')
+      .replace(/&amp;/g, '&')
+      .replace(/\s+/g, ' ')
+      .trim();
+  const wordCount = (html: string): number => textOf(html).split(' ').filter(Boolean).length;
+
+  it('/privacy has an "Advertising and cookies" section with AdSense, opt-out links and EEA wording', async () => {
+    const res = await request(app).get('/privacy');
+    expect(res.status).toBe(200);
+    const text = textOf(res.text);
+    expect(text).toContain('Advertising and cookies');
+    expect(text).toContain('AdSense');
+    expect(text).toContain('adssettings.google.com');
+    expect(text).toContain('aboutads.info');
+    expect(text).toContain('EEA');
+  });
+
+  it('/about is at least 250 words', async () => {
+    const res = await request(app).get('/about');
+    expect(res.status).toBe(200);
+    expect(wordCount(res.text)).toBeGreaterThanOrEqual(250);
+  });
+
+  it('/contact is at least 150 words', async () => {
+    const res = await request(app).get('/contact');
+    expect(res.status).toBe(200);
+    expect(wordCount(res.text)).toBeGreaterThanOrEqual(150);
+  });
+
+  it('every page has a discreet footer linking to About, Contact, Privacy and Terms', async () => {
+    for (const path of ['/', '/offers', '/privacy', '/about', '/contact', '/terms', '/faq']) {
+      const res = await request(app).get(path);
+      expect(res.status, path).toBe(200);
+      expect(res.text, path).toContain('href="/about"');
+      expect(res.text, path).toContain('href="/contact"');
+      expect(res.text, path).toContain('href="/privacy"');
+      expect(res.text, path).toContain('href="/terms"');
+    }
+  });
+});
+
 describe('sitemap', () => {
   it('serves a sitemap index that points at the child sitemaps', async () => {
     const res = await request(app).get('/sitemap.xml');

@@ -46,6 +46,50 @@ const About = () => {
             </div>
         </div>
 
+        {/* What DealPass is */}
+        <div className="max-w-3xl mx-auto">
+            <div className="bg-white dark:bg-gray-800 p-8 rounded-2xl shadow-sm border border-primary/10 space-y-4">
+                <h2 className="text-2xl font-bold text-gray-900 dark:text-white">What DealPass is</h2>
+                <p className="text-gray-600 dark:text-gray-400 leading-relaxed">
+                    DealPass is a discovery platform, not a shop. Businesses post their own offers directly, and every
+                    listing links back to the business that created it. When you find a deal you like, you save it to
+                    your pass and show the coupon or QR code when you pay. The business applies the discount and takes
+                    payment directly. DealPass does not sell the products or services and is not part of the sale.
+                </p>
+
+                <h2 className="text-2xl font-bold text-gray-900 dark:text-white pt-2">How it works</h2>
+                <p className="text-gray-600 dark:text-gray-400 leading-relaxed">
+                    Every deal is posted by the business itself and checked by a person before it goes live, so listings
+                    stay family-safe and honest. A deal only appears once it has been approved. From there you can browse
+                    deals near you, save one to your pass, and show it at the counter when you pay.
+                </p>
+
+                <h2 className="text-2xl font-bold text-gray-900 dark:text-white pt-2">Where our deals come from</h2>
+                <p className="text-gray-600 dark:text-gray-400 leading-relaxed">
+                    Every deal on DealPass is posted by a real business. We do not invent deals, write fake reviews or
+                    publish made-up listings, and we do not show star ratings or review scores. What you see is what a
+                    business has chosen to offer. If a deal looks wrong or has expired, tell us and we will look into it.
+                </p>
+
+                <h2 className="text-2xl font-bold text-gray-900 dark:text-white pt-2">Family-safe by design</h2>
+                <p className="text-gray-600 dark:text-gray-400 leading-relaxed">
+                    DealPass is built to be family-friendly. Offers are reviewed by a person before they go live, and we
+                    keep the site free of adult content and anything unsuitable for a general audience.
+                </p>
+
+                <h2 className="text-2xl font-bold text-gray-900 dark:text-white pt-2">Honest and private</h2>
+                <p className="text-gray-600 dark:text-gray-400 leading-relaxed">
+                    We keep data collection to the minimum needed to run the service and we never sell your personal
+                    data. You can read the details in our{' '}
+                    <Link to="/privacy" className="text-blue-600 underline dark:text-blue-400">Privacy Policy</Link>, see
+                    the terms that apply when you use DealPass in our{' '}
+                    <Link to="/terms" className="text-blue-600 underline dark:text-blue-400">Terms of Service</Link>, and
+                    reach us any time through our{' '}
+                    <Link to="/contact" className="text-blue-600 underline dark:text-blue-400">Contact page</Link>.
+                </p>
+            </div>
+        </div>
+
         {/* FAQ Section */}
         <div className="max-w-3xl mx-auto pt-8">
             <h2 className="text-2xl font-bold text-center mb-6 flex items-center justify-center gap-2">

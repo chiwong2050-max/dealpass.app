@@ -72,6 +72,7 @@ h2{font-size:16px;margin:18px 0 6px}
 .empty{text-align:center;padding:32px 16px}
 ul.terms{padding-left:18px;margin:6px 0}
 footer.site{color:#94a3b8;font-size:12px;text-align:center;padding:24px 16px}
+footer.site a{color:#94a3b8;text-decoration:underline;margin:0 3px}
 @media (prefers-color-scheme:dark){
 body{background:#0f172a;color:#e2e8f0}
 header.site,.card{background:#1e293b;border-color:#334155}
@@ -110,6 +111,8 @@ const DP_CSS = `
 .dp-share{margin-top:12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .dp-share a{padding:8px 12px;border:1px solid #cbd5e1;border-radius:8px;text-decoration:none;color:#2563eb;font-size:14px;font-weight:600}
 .dp-share span{color:#64748b;font-size:14px}
+.dp-foot{color:#94a3b8;font-size:12px;text-align:center;padding:24px 16px}
+.dp-foot a{color:#94a3b8;text-decoration:underline;margin:0 3px}
 @media (prefers-color-scheme:dark){
 .dp-card{background:#1e293b;border-color:#334155}
 .dp-offer{border-color:#334155}
@@ -147,6 +150,11 @@ const jsonLdScripts = (meta: PageMeta): string[] => {
   }
   return blocks.map((block) => `<script type="application/ld+json">${block}</script>`);
 };
+
+// A discreet footer, shown on every server-rendered page (and inside the SPA
+// shell before React takes over) so crawlers and no-JS visitors always have a
+// route to the legal pages.
+const SITE_FOOTER = `<footer class="site dp-foot">${SITE_NAME} - local deals worldwide. <a href="/about">About</a> · <a href="/contact">Contact</a> · <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a></footer>`;
 
 const renderPage = (meta: PageMeta, body: string): string => {
   const image = meta.image
@@ -188,7 +196,7 @@ ${robots}
 <main class="wrap">
 ${body}
 </main>
-<footer class="site">${SITE_NAME} - local deals worldwide.</footer>
+<footer class="site">${SITE_NAME} - local deals worldwide. <a href="/about">About</a> · <a href="/contact">Contact</a> · <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a></footer>
 </body>
 </html>`;
 };
@@ -652,8 +660,10 @@ const injectIntoShell = (shell: string, meta: PageMeta, body: string): string =>
   const head = [...extra, `<style>${DP_CSS}</style>`].join('\n    ');
   html = html.replace(/<\/head>/i, `    ${head}\n  </head>`);
 
-  // Drop the real page into the app mount point.
-  html = html.replace(/<div id="root"><\/div>/i, `<div id="root">${body}</div>`);
+  // Drop the real page into the app mount point, with a discreet footer so a
+  // crawler that does not run JavaScript still sees the legal links. React
+  // replaces the whole #root subtree on boot, so visitors never see it twice.
+  html = html.replace(/<div id="root"><\/div>/i, `<div id="root">${body}${SITE_FOOTER}</div>`);
 
   return html;
 };
