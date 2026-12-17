@@ -13,6 +13,7 @@ import BottomNav from "./components/BottomNav";
 import SiteHeader from "./components/SiteHeader";
 import TextSizeControl from "./components/TextSizeControl";
 import ServiceWorkerUpdater from "./components/ServiceWorkerUpdater";
+import Footer from "./components/Footer";
 import { AuthProvider } from "./hooks/useAuth";
 import { RegionProvider } from "./contexts/RegionContext";
 
@@ -108,7 +109,9 @@ const AppContent = () => {
           <Route path="*" element={<NotFound />} />
         </Routes>
       </Suspense>
-      
+
+      <Footer />
+
       <BottomNav />
       <AIConcierge />
       <InstallPWA />

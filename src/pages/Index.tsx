@@ -2,7 +2,6 @@ import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
 import { Link } from "react-router-dom";
 import { Store, ShoppingBag, CheckCircle2 } from "lucide-react";
-import Footer from "@/components/Footer";
 
 // The home page leads with the business side, because DealPass only works when
 // local businesses post deals. The shopper entry is the secondary button.
@@ -195,8 +194,6 @@ const Index = () => {
           )}
 
       </main>
-
-      <Footer />
     </div>
   );
 };
