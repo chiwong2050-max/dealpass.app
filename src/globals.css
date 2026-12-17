@@ -99,3 +99,10 @@
     @apply bg-background text-foreground;
   }
 }
+
+/* Hide the discreet "Related free apps" footer row when printing. */
+@media print {
+  .related-free-apps {
+    display: none;
+  }
+}

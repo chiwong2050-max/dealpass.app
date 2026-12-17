@@ -116,7 +116,26 @@ const Footer = () => {
           </ul>
         </div>
       </div>
-      
+
+      {/* Related free apps - discreet courtesy cross-links to sister apps by the same publisher */}
+      <nav
+        aria-label="Related free apps"
+        className="related-free-apps max-w-6xl mx-auto mt-12 pt-8 border-t border-gray-200 dark:border-gray-800 text-center text-xs text-gray-400 leading-relaxed"
+      >
+        <span className="text-gray-400 dark:text-gray-500">Related free apps: </span>
+        <a href="https://classifind.online/" className="underline hover:text-primary">
+          ClassiFind — free classifieds in Australia
+        </a>
+        <span className="px-1 text-gray-300 dark:text-gray-600">·</span>
+        <a href="https://listnear.app/" className="underline hover:text-primary">
+          ListNear — free local classifieds
+        </a>
+        <span className="px-1 text-gray-300 dark:text-gray-600">·</span>
+        <a href="https://eatzap.app/" className="underline hover:text-primary">
+          EatZap — last-minute local food deals
+        </a>
+      </nav>
+
       <div className="max-w-6xl mx-auto mt-12 pt-8 border-t border-gray-200 dark:border-gray-800 text-center text-xs text-gray-400">
         <p>
           Deals are listed by merchants and used at your own risk. See the{' '}
