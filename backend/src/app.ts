@@ -231,7 +231,7 @@ app.get('/robots.txt', (req: Request, res: Response) => {
   const groups = [...WELCOMED_CRAWLERS, '*'].map(robotsGroup).join('\n\n');
   res
     .type('text/plain')
-    .send(`${groups}\n\nSitemap: ${siteUrl}/sitemap.xml\n`);
+    .send(`${groups}\n\nSitemap: ${siteUrl}/sitemap.xml\nSitemap: ${siteUrl}/cards/sitemap.xml\n`);
 });
 
 // --- Sitemaps --------------------------------------------------------------
@@ -272,16 +272,15 @@ const STATIC_PAGES: Array<{ path: string; lastmod: string }> = [
   { path: '/', lastmod: '2026-12-10' },
   { path: '/offers', lastmod: '2026-12-08' },
   { path: '/post', lastmod: '2026-12-08' },
-  { path: '/about', lastmod: '2026-12-04' },
+  { path: '/about', lastmod: '2026-12-14' },
   { path: '/terms', lastmod: '2026-12-04' },
-  { path: '/privacy', lastmod: '2026-11-23' },
-  { path: '/contact', lastmod: '2026-11-23' },
+  { path: '/privacy', lastmod: '2026-12-14' },
+  { path: '/contact', lastmod: '2026-12-14' },
   { path: '/faq', lastmod: '2026-12-10' },
   { path: '/how-it-works', lastmod: '2026-12-10' },
-  { path: '/agent-program', lastmod: '2026-11-22' },
-  { path: '/llms.txt', lastmod: '2026-12-08' },
-  { path: '/login', lastmod: '2026-11-27' },
-  { path: '/signup', lastmod: '2026-11-23' },
+  { path: '/for-businesses', lastmod: '2026-12-10' },
+  { path: '/listing-policy/', lastmod: '2026-12-19' },
+  { path: '/cards/', lastmod: '2026-12-19' },
 ];
 
 const buildPagesSitemap = (): string => {
@@ -313,6 +312,7 @@ const buildSitemapIndex = async (): Promise<string> => {
   const pagesLastmod = STATIC_PAGES.reduce((max, p) => (p.lastmod > max ? p.lastmod : max), '');
   const entries: string[] = [
     `  <sitemap><loc>${escapeXml(`${siteUrl}/sitemap-pages.xml`)}</loc><lastmod>${pagesLastmod}</lastmod></sitemap>`,
+    `  <sitemap><loc>${escapeXml(`${siteUrl}/cards/sitemap.xml`)}</loc><lastmod>2026-12-19</lastmod></sitemap>`,
   ];
 
   try {

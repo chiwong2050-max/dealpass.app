@@ -520,6 +520,7 @@ describe('sitemap', () => {
     expect(res.headers['content-type']).toMatch(/application\/xml/);
     expect(res.text).toContain('<sitemapindex');
     expect(res.text).toContain('https://dealpass.test/sitemap-pages.xml');
+    expect(res.text).toContain('https://dealpass.test/cards/sitemap.xml');
     // A live offer exists in the shared test DB, so an offers sitemap is listed.
     expect(res.text).toContain('https://dealpass.test/sitemap-offers-1.xml');
   });
@@ -532,12 +533,27 @@ describe('sitemap', () => {
     expect(res.text).toContain('https://dealpass.test/post');
     expect(res.text).toContain('https://dealpass.test/faq');
     expect(res.text).toContain('https://dealpass.test/how-it-works');
+    for (const path of [
+      '/contact',
+      '/privacy',
+      '/terms',
+      '/offers',
+      '/for-businesses',
+      '/listing-policy/',
+      '/cards/',
+    ]) {
+      expect(res.text).toContain(`<loc>https://dealpass.test${path}</loc>`);
+    }
+    // Private / account pages never belong in the public sitemap.
+    for (const path of ['/login', '/signup', '/admin/', '/profile']) {
+      expect(res.text).not.toContain(`https://dealpass.test${path}`);
+    }
     // No tracking parameters ever appear in the sitemap.
     expect(res.text).not.toContain('?ref=');
     expect(res.text).not.toContain('utm_');
 
     const lastmods = [...res.text.matchAll(/<lastmod>([^<]+)<\/lastmod>/g)].map((m) => m[1]);
-    expect(lastmods).toHaveLength(13);
+    expect(lastmods).toHaveLength(12);
     // Real content-change dates, not the same "today" stamped on every page.
     expect(new Set(lastmods).size).toBeGreaterThan(1);
     const today = new Date().toISOString().slice(0, 10);
@@ -656,6 +672,7 @@ describe('robots.txt', () => {
     expect(res.text).toContain('Disallow: /*?*utm_');
     expect(res.text).toContain('Disallow: /*?*page=');
     expect(res.text).toContain('Sitemap: https://dealpass.test/sitemap.xml');
+    expect(res.text).toContain('Sitemap: https://dealpass.test/cards/sitemap.xml');
   });
 });
 
