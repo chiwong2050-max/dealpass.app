@@ -3,6 +3,40 @@ import { Button } from "@/components/ui/button";
 import { Link } from "react-router-dom";
 import { Store, ShoppingBag, CheckCircle2 } from "lucide-react";
 
+// Kept in step with the server-rendered home FAQ and its FAQPage data.
+const HOME_FAQ_ITEMS: Array<{ question: string; answer: string }> = [
+  {
+    question: 'What is DealPass?',
+    answer:
+      'DealPass is a local deals site. Shoppers browse deals from nearby businesses, and local businesses post deals for free today. We review each deal by hand before it goes live.',
+  },
+  {
+    question: 'How do I find deals near me?',
+    answer:
+      'Open the deals page and type your suburb or postcode, or pick a city from the list. You can also tap Near me if you want to use your device location. Then browse by category and open any deal to see the details, dates and conditions.',
+  },
+  {
+    question: 'How much does it cost a business to post a deal?',
+    answer:
+      'Posting a deal is free today. We are not charging businesses to list right now. If that ever changes we will say so plainly on the site before any charge applies.',
+  },
+  {
+    question: 'Do I pay DealPass or the business?',
+    answer:
+      'You pay the business directly. DealPass is a discovery platform and does not sell the products or services, take a payment, or take part in the sale.',
+  },
+  {
+    question: 'How do I redeem a deal?',
+    answer:
+      'Open the deal and show the coupon or QR code on your phone when you pay. The business applies the discount and checks the pass at the counter.',
+  },
+  {
+    question: 'Can I save deals for later?',
+    answer:
+      'Yes. Tap Save on any deal to keep it in My list. Saved deals stay on your own device, so no account is needed, and you can remove them at any time.',
+  },
+];
+
 // The home page leads with the business side, because DealPass only works when
 // local businesses post deals. The shopper entry is the secondary button.
 const Index = () => {
@@ -120,7 +154,36 @@ const Index = () => {
               </Link>
           </div>
 
-          {/* 4. BUSINESS PARTNER SECTION */}
+          {/* 4. WHAT DEALPASS IS - plain editorial copy for shoppers and businesses */}
+          <section className="bg-gray-50 dark:bg-gray-800 rounded-2xl p-8 max-w-4xl mx-auto">
+              <h2 className="text-2xl font-bold mb-4">What is DealPass?</h2>
+              <div className="space-y-4 text-gray-600 dark:text-gray-300 leading-relaxed">
+                  <p>
+                      DealPass is a local deals site that brings shoppers and small businesses together.
+                      Shoppers can browse offers from nearby restaurants, cafes, salons, studios and shops,
+                      while local businesses get a simple way to fill quiet times and meet new customers.
+                      Every deal is posted by the business itself and checked by a person before it
+                      appears on the site.
+                  </p>
+                  <p>
+                      Finding a deal is easy. Open the <Link to="/offers" className="text-blue-600 dark:text-blue-400 font-medium hover:underline">deals page</Link>,
+                      type your suburb or postcode, or pick a city from the list, then browse by category.
+                      Each deal page shows what is included, when it is valid and any conditions, so you
+                      know what to expect before you visit. When you are ready, show the pass on your
+                      phone at the counter.
+                  </p>
+                  <p>
+                      If you run a local business, you can post a deal free today. Add the details, we
+                      review it by hand, and it goes live with its own page and QR code. Customers redeem
+                      it at your counter, and you keep control of your offer. Read{' '}
+                      <Link to="/how-it-works" className="text-blue-600 dark:text-blue-400 font-medium hover:underline">how it works</Link>, see the{' '}
+                      <Link to="/for-businesses" className="text-blue-600 dark:text-blue-400 font-medium hover:underline">business page</Link>, or check the{' '}
+                      <Link to="/faq" className="text-blue-600 dark:text-blue-400 font-medium hover:underline">FAQ</Link>.
+                  </p>
+              </div>
+          </section>
+
+          {/* 5. BUSINESS PARTNER SECTION */}
           <section className="bg-gray-900 dark:bg-black text-white rounded-3xl p-8 md:p-12 max-w-5xl mx-auto relative overflow-hidden">
               <div className="absolute top-0 right-0 w-64 h-64 bg-blue-500/20 rounded-full blur-3xl -mr-16 -mt-16 pointer-events-none"></div>
 
@@ -175,7 +238,23 @@ const Index = () => {
               </div>
           </section>
 
-          {/* 5. HELPFUL LINKS */}
+          {/* 6. HOME FAQ - the same questions carry FAQPage data on the server */}
+          <section className="bg-gray-50 dark:bg-gray-800 rounded-2xl p-8 max-w-4xl mx-auto">
+              <h2 className="text-2xl font-bold mb-6">Frequently asked questions</h2>
+              <dl className="space-y-5">
+                  {HOME_FAQ_ITEMS.map((item) => (
+                      <div key={item.question}>
+                          <dt className="font-semibold text-gray-900 dark:text-white">{item.question}</dt>
+                          <dd className="mt-1 text-gray-600 dark:text-gray-300">{item.answer}</dd>
+                      </div>
+                  ))}
+              </dl>
+              <Link to="/faq" className="inline-block mt-6 text-blue-600 dark:text-blue-400 font-medium hover:underline">
+                  See all frequently asked questions
+              </Link>
+          </section>
+
+          {/* 7. HELPFUL LINKS */}
           <div className="flex flex-wrap justify-center gap-x-6 gap-y-2 text-gray-600 dark:text-gray-300 max-w-3xl mx-auto">
               <Link to="/how-it-works" className="hover:text-blue-600 font-medium">How it works</Link>
               <Link to="/for-businesses" className="hover:text-blue-600 font-medium">For businesses</Link>

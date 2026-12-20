@@ -21,9 +21,10 @@ import {
   renderOffersPage,
   renderOfferDetailPage,
   renderTextPage,
+  HOME_FAQ_ITEMS,
 } from '../public/render';
 import type { TextPageInput } from '../public/render';
-import { itemList, localBusiness, place, serialiseJsonLd } from '../public/structuredData';
+import { faqPage, itemList, localBusiness, place, serialiseJsonLd } from '../public/structuredData';
 import { pageNoindex } from '../public/indexing';
 import { CITY_GROUPS, CITY_LINKS, cityPath } from '../public/cities';
 
@@ -246,7 +247,21 @@ router.get('/', async (_req: Request, res: Response) => {
     serialiseJsonLd({
       '@context': 'https://schema.org',
       '@graph': [
-        { '@type': 'WebSite', name: 'DealPass', url: siteUrl },
+        {
+          '@type': 'WebSite',
+          name: 'DealPass',
+          url: siteUrl,
+          // The deals page accepts ?location=<suburb or postcode>, so it is the
+          // real search target for a sitelinks search box.
+          potentialAction: {
+            '@type': 'SearchAction',
+            target: {
+              '@type': 'EntryPoint',
+              urlTemplate: `${siteUrl}/offers?location={search_term_string}`,
+            },
+            'query-input': 'required name=search_term_string',
+          },
+        },
         {
           '@type': 'Organization',
           name: 'DealPass',
@@ -256,6 +271,8 @@ router.get('/', async (_req: Request, res: Response) => {
       ],
     }),
   ];
+  // The home page shows a short FAQ, so it carries matching FAQPage data.
+  structured.push(serialiseJsonLd(faqPage(HOME_FAQ_ITEMS)));
   // The home page lists the newest live deals, so an ItemList describes it.
   if (links.length) {
     structured.push(
@@ -269,6 +286,7 @@ router.get('/', async (_req: Request, res: Response) => {
       'Local businesses post a deal on DealPass for free: we review it, it goes live, and customers show a pass on their phone. Shoppers can find deals near them.',
     canonical: `${siteUrl}/`,
     image: OG_IMAGE,
+    imageAlt: 'DealPass logo - local deals worldwide',
     noindex: pageNoindex('/'),
     breadcrumbs: [{ name: 'Home', url: `${siteUrl}/` }],
     alternates: [

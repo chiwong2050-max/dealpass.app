@@ -27,6 +27,8 @@ export interface PageMeta {
   canonical: string;
   /** Real image URL, or null to render a text-only social card. */
   image?: string | null;
+  /** Plain-text description of the social image, for accessibility. */
+  imageAlt?: string;
   /** When true, emit <meta name="robots" content="noindex">. */
   noindex: boolean;
   /**
@@ -159,7 +161,13 @@ const SITE_FOOTER = `<footer class="site dp-foot">${SITE_NAME} - local deals wor
 const renderPage = (meta: PageMeta, body: string): string => {
   const image = meta.image
     ? `
-<meta property="og:image" content="${escapeHtml(meta.image)}" />
+<meta property="og:image" content="${escapeHtml(meta.image)}" />${
+        meta.imageAlt
+          ? `
+<meta property="og:image:alt" content="${escapeHtml(meta.imageAlt)}" />
+<meta name="twitter:image:alt" content="${escapeHtml(meta.imageAlt)}" />`
+          : ''
+      }
 <meta name="twitter:image" content="${escapeHtml(meta.image)}" />
 <meta name="twitter:card" content="summary_large_image" />`
     : `
@@ -550,6 +558,43 @@ export const FAQ_ITEMS: FaqItem[] = [
   },
 ];
 
+/**
+ * The short FAQ shown on the home page. The same list feeds the visible
+ * questions and the FAQPage structured data, so they can never drift apart.
+ */
+export const HOME_FAQ_ITEMS: FaqItem[] = [
+  {
+    question: 'What is DealPass?',
+    answer:
+      'DealPass is a local deals site. Shoppers browse deals from nearby businesses, and local businesses post deals for free today. We review each deal by hand before it goes live.',
+  },
+  {
+    question: 'How do I find deals near me?',
+    answer:
+      'Open the deals page and type your suburb or postcode, or pick a city from the list. You can also tap Near me if you want to use your device location. Then browse by category and open any deal to see the details, dates and conditions.',
+  },
+  {
+    question: 'How much does it cost a business to post a deal?',
+    answer:
+      'Posting a deal is free today. We are not charging businesses to list right now. If that ever changes we will say so plainly on the site before any charge applies.',
+  },
+  {
+    question: 'Do I pay DealPass or the business?',
+    answer:
+      'You pay the business directly. DealPass is a discovery platform and does not sell the products or services, take a payment, or take part in the sale.',
+  },
+  {
+    question: 'How do I redeem a deal?',
+    answer:
+      'Open the deal and show the coupon or QR code on your phone when you pay. The business applies the discount and checks the pass at the counter.',
+  },
+  {
+    question: 'Can I save deals for later?',
+    answer:
+      'Yes. Tap Save on any deal to keep it in My list. Saved deals stay on your own device, so no account is needed, and you can remove them at any time.',
+  },
+];
+
 export const renderFaqPage = (siteUrl = ''): string => {
   const base = siteUrl.replace(/\/+$/, '');
   const items = FAQ_ITEMS.map(
@@ -650,6 +695,10 @@ const injectIntoShell = (shell: string, meta: PageMeta, body: string): string =>
       /<meta\s+property="og:image"[^>]*>/i,
       `<meta property="og:image" content="${escapeHtml(meta.image)}" />`
     );
+    if (meta.imageAlt) {
+      extra.push(`<meta property="og:image:alt" content="${escapeHtml(meta.imageAlt)}" />`);
+      extra.push(`<meta name="twitter:image:alt" content="${escapeHtml(meta.imageAlt)}" />`);
+    }
     extra.push(`<meta name="twitter:card" content="summary_large_image" />`);
     extra.push(`<meta name="twitter:image" content="${escapeHtml(meta.image)}" />`);
   } else {
@@ -732,6 +781,21 @@ export const renderHomePage = (input: HomePageInput, shell: string | null = null
   <a class="dp-btn dp-btn-alt" data-umami-event="Find deals near me" href="/offers">Find deals near me</a>
 </section>
 <section class="dp-card">
+  <h2>What is DealPass?</h2>
+  <p>DealPass is a local deals site that brings shoppers and small businesses together. Shoppers can
+  browse offers from nearby restaurants, cafes, salons, studios and shops, while local businesses get a
+  simple way to fill quiet times and meet new customers. Every deal is posted by the business itself and
+  checked by a person before it appears on the site.</p>
+  <p>Finding a deal is easy. Open the <a href="/offers">deals page</a>, type your suburb or postcode, or
+  pick a city from the list, then browse by category. Each deal page shows what is included, when it is
+  valid and any conditions, so you know what to expect before you visit. When you are ready, show the
+  pass on your phone at the counter.</p>
+  <p>If you run a local business, you can post a deal free today. Add the details, we review it by hand,
+  and it goes live with its own page and QR code. Customers redeem it at your counter, and you keep
+  control of your offer. Read <a href="/how-it-works">how it works</a>, see the
+  <a href="/for-businesses">business page</a>, or check the <a href="/faq">FAQ</a>.</p>
+</section>
+<section class="dp-card">
   <h2>For businesses</h2>
   <ol>
     <li>Post a deal - free.</li>
@@ -753,6 +817,14 @@ export const renderHomePage = (input: HomePageInput, shell: string | null = null
 <section class="dp-card">
   <h2>Newest deals</h2>
   ${dealsSection}
+</section>
+<section class="dp-card">
+  <h2>Frequently asked questions</h2>
+  ${HOME_FAQ_ITEMS.map(
+    (item) => `<h3>${escapeHtml(item.question)}</h3>
+  <p>${escapeHtml(item.answer)}</p>`
+  ).join('\n  ')}
+  <p><a href="/faq">See all frequently asked questions</a></p>
 </section>
 <section class="dp-card dp-links">
   <a href="/how-it-works">How it works</a>
