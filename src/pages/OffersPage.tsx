@@ -13,6 +13,7 @@ import { Label } from '@/components/ui/label';
 import { useAuth } from '@/hooks/useAuth';
 import { useRegion } from '@/contexts/RegionContext';
 import { detectCityFromTimezone } from '@/config/regions';
+import { CITY_GROUPS, cityPath } from '@/config/cityLinks';
 
 const PAGE_SIZE = 12;
 
@@ -390,6 +391,26 @@ const OffersPage = () => {
             )}
         </>
       )}
+
+      <section className="mt-10 border-t pt-6">
+        <h2 className="text-xl font-bold text-gray-900 dark:text-white">Deals by city</h2>
+        {CITY_GROUPS.map((group) => (
+          <div key={group.country} className="mt-3">
+            <p className="font-medium text-gray-700 dark:text-gray-300">{group.country}</p>
+            <div className="flex flex-wrap gap-x-4 gap-y-1">
+              {group.cities.map((cityName) => (
+                <Link
+                  key={`${group.country}-${cityName}`}
+                  to={cityPath(group.country, cityName)}
+                  className="text-sm text-blue-600 hover:underline dark:text-blue-400"
+                >
+                  {cityName}
+                </Link>
+              ))}
+            </div>
+          </div>
+        ))}
+      </section>
     </div>
   );
 };

@@ -8,6 +8,7 @@ import { config } from './config';
 import prisma from './prisma';
 import { renderNotFoundPage } from './public/render';
 import { stripIgnoredParams } from './public/url';
+import { CITY_LINKS, cityPath } from './public/cities';
 import { clientIp } from './utils/clientIp';
 import authRoutes from './routes/auth';
 import offerRoutes from './routes/offers';
@@ -291,6 +292,15 @@ const buildPagesSitemap = (): string => {
   return `${XML_HEADER}\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>\n`;
 };
 
+// /sitemap-cities.xml - the main city deal pages linked from /offers.
+const buildCitiesSitemap = (): string => {
+  const urls = CITY_LINKS.map(
+    ({ country, city }) =>
+      `  <url><loc>${escapeXml(`${siteUrl}${cityPath(country, city)}`)}</loc><lastmod>2026-12-21</lastmod></url>`
+  ).join('\n');
+  return `${XML_HEADER}\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>\n`;
+};
+
 const buildOffersSitemap = async (page: number): Promise<string> => {
   const offers = await prisma.offer.findMany({
     where: liveOfferWhere(),
@@ -312,6 +322,7 @@ const buildSitemapIndex = async (): Promise<string> => {
   const pagesLastmod = STATIC_PAGES.reduce((max, p) => (p.lastmod > max ? p.lastmod : max), '');
   const entries: string[] = [
     `  <sitemap><loc>${escapeXml(`${siteUrl}/sitemap-pages.xml`)}</loc><lastmod>${pagesLastmod}</lastmod></sitemap>`,
+    `  <sitemap><loc>${escapeXml(`${siteUrl}/sitemap-cities.xml`)}</loc><lastmod>2026-12-21</lastmod></sitemap>`,
     `  <sitemap><loc>${escapeXml(`${siteUrl}/cards/sitemap.xml`)}</loc><lastmod>2026-12-19</lastmod></sitemap>`,
   ];
 
@@ -352,6 +363,15 @@ app.get('/sitemap-pages.xml', (req: Request, res: Response) => {
   if (cached) return res.type('application/xml').send(cached);
   const body = buildPagesSitemap();
   cacheSitemap('pages', body);
+  res.type('application/xml').send(body);
+});
+
+// /sitemap-cities.xml - the main city deal pages.
+app.get('/sitemap-cities.xml', (req: Request, res: Response) => {
+  const cached = cachedSitemap('cities');
+  if (cached) return res.type('application/xml').send(cached);
+  const body = buildCitiesSitemap();
+  cacheSitemap('cities', body);
   res.type('application/xml').send(body);
 });
 

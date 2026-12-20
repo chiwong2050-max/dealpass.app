@@ -328,6 +328,8 @@ export interface CityPageInput {
   deals: Array<{ title: string; url: string; imageUrl: string | null; businessName: string }>;
   meta: PageMeta;
   postUrl: string;
+  /** Nearby city pages to link from this one. */
+  otherCities?: Array<{ name: string; url: string }>;
 }
 
 export const renderCityPage = (input: CityPageInput): string => {
@@ -349,13 +351,23 @@ export const renderCityPage = (input: CityPageInput): string => {
     <a class="cta" href="${escapeHtml(input.postUrl)}">Are you a local business? Post a free deal</a>
   </div>`;
 
+  const otherCities = (input.otherCities || []).length
+    ? `<div class="card">
+  <h2>Other cities</h2>
+  <p>${input.otherCities!
+    .map((c) => `<a href="${escapeHtml(c.url)}">${escapeHtml(c.name)}</a>`)
+    .join(' · ')}</p>
+</div>`
+    : '';
+
   const body = `
 <div class="card">
   <h1>Deals in ${escapeHtml(input.city)}</h1>
   <p class="area">${escapeHtml(input.city)}, ${escapeHtml(input.country)}</p>
   ${list}
   ${input.deals.length ? `<a class="cta alt" href="${escapeHtml(input.postUrl)}">Are you a local business? Post a free deal</a>` : ''}
-</div>`;
+</div>
+${otherCities}`;
 
   return renderPage(input.meta, body);
 };
@@ -562,6 +574,7 @@ export const renderFaqPage = (siteUrl = ''): string => {
       description:
         'Answers about how DealPass deals work, what posting costs, how review and redemption work, and how to save deals.',
       canonical: `${base}/faq`,
+      image: base ? `${base}/pwa-512x512.png` : null,
       // The FAQ page is always indexable: it was indexable before the
       // INDEX_PUBLIC_PAGES switch was added and must stay that way, whatever
       // INDEX_PUBLIC_PAGES or the thin-page switch says.
@@ -763,6 +776,8 @@ export interface OffersPageInput {
   pageCount: number;
   /** Total number of live deals matching the search, shown to the visitor. */
   total: number;
+  /** Main city pages, grouped by country, linked from this page. */
+  cityGroups?: Array<{ country: string; cities: Array<{ name: string; url: string }> }>;
 }
 
 const offersPager = (location: string, page: number, pageCount: number): string => {
@@ -796,6 +811,20 @@ export const renderOffersPage = (input: OffersPageInput, shell: string | null = 
       }.</p>`
     : '';
 
+  const cityGroups = (input.cityGroups || []).length
+    ? `<section class="dp-card">
+  <h2>Deals by city</h2>
+  ${input.cityGroups!
+    .map(
+      (group) => `<p><strong>${escapeHtml(group.country)}</strong></p>
+  <p class="dp-links">${group.cities
+    .map((c) => `<a href="${escapeHtml(c.url)}">${escapeHtml(c.name)}</a>`)
+    .join('')}</p>`
+    )
+    .join('')}
+</section>`
+    : '';
+
   const body = `
 <div class="dp-card">
   <h1>Local deals near you</h1>
@@ -814,7 +843,8 @@ export const renderOffersPage = (input: OffersPageInput, shell: string | null = 
 <section class="dp-card">
   ${input.offers.length ? offerRows(input.offers) : EMPTY_DEALS}
   ${offersPager(input.location, input.page, input.pageCount)}
-</section>`;
+</section>
+${cityGroups}`;
 
   return compose(input.meta, body, shell);
 };

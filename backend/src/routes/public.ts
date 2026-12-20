@@ -25,6 +25,7 @@ import {
 import type { TextPageInput } from '../public/render';
 import { itemList, localBusiness, place, serialiseJsonLd } from '../public/structuredData';
 import { pageNoindex } from '../public/indexing';
+import { CITY_GROUPS, CITY_LINKS, cityPath } from '../public/cities';
 
 const router = Router();
 
@@ -324,6 +325,10 @@ router.get('/offers', async (req: Request, res: Response) => {
 
   const pageCount = Math.max(1, Math.ceil(total / perPage));
   const links = offers.map(offerLink);
+  const cityGroups = CITY_GROUPS.map((group) => ({
+    country: group.country,
+    cities: group.cities.map((city) => ({ name: city, url: cityPath(group.country, city) })),
+  }));
 
   sendHtml(
     res,
@@ -358,6 +363,7 @@ router.get('/offers', async (req: Request, res: Response) => {
         page,
         pageCount,
         total,
+        cityGroups,
       },
       loadShell()
     )
@@ -1026,6 +1032,18 @@ router.get('/deals/:country/:city', async (req: Request, res: Response) => {
     const cityUrl = `${siteUrl}/deals/${encodeURIComponent(country)}/${encodeURIComponent(city)}`;
     const links = deals.map((d) => ({ name: d.title, url: `${siteUrl}${dealPath(d)}` }));
 
+    // Link a few other city pages: the same country first, then the main list.
+    const sameCountry = CITY_LINKS.filter(
+      (c) =>
+        c.country.toLowerCase() === country.toLowerCase() &&
+        c.city.toLowerCase() !== city.toLowerCase()
+    );
+    const otherCities = (sameCountry.length ? sameCountry : CITY_LINKS.filter(
+      (c) => c.city.toLowerCase() !== city.toLowerCase()
+    ))
+      .slice(0, 8)
+      .map((c) => ({ name: c.city, url: cityPath(c.country, c.city) }));
+
     const html = renderCityPage({
       country,
       city,
@@ -1040,7 +1058,7 @@ router.get('/deals/:country/:city', async (req: Request, res: Response) => {
         title: `Deals in ${city} - DealPass`,
         description: `Live local deals in ${city}, ${country}. Updated daily.`,
         canonical: cityUrl,
-        image: null,
+        image: OG_IMAGE,
         noindex: pageNoindex(`/deals/${country}/${city}`),
         breadcrumbs: [
           { name: 'Home', url: `${siteUrl}/` },
@@ -1054,6 +1072,7 @@ router.get('/deals/:country/:city', async (req: Request, res: Response) => {
             : []),
         ],
       },
+      otherCities,
     });
 
     sendHtml(res, html);
