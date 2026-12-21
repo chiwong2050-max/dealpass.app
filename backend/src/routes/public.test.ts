@@ -5,6 +5,7 @@ import { describe, it, expect, beforeAll, afterAll, afterEach } from 'vitest';
 import request from 'supertest';
 import app, { assetCacheControl } from '../app';
 import { renderHomePage } from '../public/render';
+import { CITY_LINKS } from '../public/cities';
 import { config } from '../config';
 import prisma from '../prisma';
 import { indexNowReady, notifyIndexNow } from '../utils/indexnow';
@@ -582,6 +583,8 @@ describe('sitemap', () => {
     ]) {
       expect(res.text).toContain(`<loc>https://dealpass.test${path}</loc>`);
     }
+    // The main city deal pages are listed too, so they stay discoverable.
+    expect(res.text).toContain('<loc>https://dealpass.test/deals/Australia/Melbourne</loc>');
     // Private / account pages never belong in the public sitemap.
     for (const path of ['/login', '/signup', '/admin/', '/profile']) {
       expect(res.text).not.toContain(`https://dealpass.test${path}`);
@@ -591,7 +594,8 @@ describe('sitemap', () => {
     expect(res.text).not.toContain('utm_');
 
     const lastmods = [...res.text.matchAll(/<lastmod>([^<]+)<\/lastmod>/g)].map((m) => m[1]);
-    expect(lastmods).toHaveLength(12);
+    // The fixed content pages plus the main city deal pages.
+    expect(lastmods).toHaveLength(12 + CITY_LINKS.length);
     // Real content-change dates, not the same "today" stamped on every page.
     expect(new Set(lastmods).size).toBeGreaterThan(1);
     const today = new Date().toISOString().slice(0, 10);

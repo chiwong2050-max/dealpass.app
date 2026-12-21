@@ -285,10 +285,17 @@ const STATIC_PAGES: Array<{ path: string; lastmod: string }> = [
 ];
 
 const buildPagesSitemap = (): string => {
-  const urls = STATIC_PAGES.map(
+  const pages = STATIC_PAGES.map(
     ({ path, lastmod }) =>
       `  <url><loc>${escapeXml(stripIgnoredParams(`${siteUrl}${path}`))}</loc><lastmod>${lastmod}</lastmod></url>`
-  ).join('\n');
+  );
+  // The main city deal pages live here too (as well as in sitemap-cities.xml)
+  // so they stay discoverable even if the sitemap index is cached.
+  const cities = CITY_LINKS.map(
+    ({ country, city }) =>
+      `  <url><loc>${escapeXml(`${siteUrl}${cityPath(country, city)}`)}</loc><lastmod>2026-12-21</lastmod></url>`
+  );
+  const urls = [...pages, ...cities].join('\n');
   return `${XML_HEADER}\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>\n`;
 };
 
