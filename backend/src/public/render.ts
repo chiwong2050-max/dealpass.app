@@ -53,6 +53,8 @@ const BASE_CSS = `
 *{box-sizing:border-box}
 body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;line-height:1.5;color:#0f172a;background:#f8fafc}
 a{color:#2563eb}
+.skip-link{position:absolute;left:-9999px;top:0;z-index:100;padding:10px 16px;border-radius:0 0 8px 0;background:#fff;color:#0f172a;font-weight:700;text-decoration:none}
+.skip-link:focus{left:0;outline:2px solid #2563eb;outline-offset:2px}
 .wrap{max-width:680px;margin:0 auto;padding:16px}
 header.site{padding:14px 16px;border-bottom:1px solid #e2e8f0;background:#fff}
 header.site a{font-weight:700;font-size:18px;text-decoration:none;color:#0f172a}
@@ -87,6 +89,8 @@ header.site a,.row .t{color:#e2e8f0}
 // (inside #root). They are inlined into the page head so the pre-React paint
 // is readable and laid out sensibly; React replaces the whole #root subtree.
 const DP_CSS = `
+.skip-link{position:absolute;left:-9999px;top:0;z-index:100;padding:10px 16px;border-radius:0 0 8px 0;background:#fff;color:#0f172a;font-weight:700;text-decoration:none}
+.skip-link:focus{left:0;outline:2px solid #2563eb;outline-offset:2px}
 .dp-hero{padding:4px 0 8px}
 .dp-hero h1{font-size:26px;margin:0 0 8px}
 .dp-hero p{font-size:15px;color:#475569;margin:0 0 14px}
@@ -225,8 +229,9 @@ ${robots}
 <style>${BASE_CSS}${DP_CSS}</style>
 </head>
 <body>
+<a class="skip-link" href="#main">Skip to content</a>
 <header class="site"><a href="/">${SITE_NAME}</a></header>
-<main class="wrap">
+<main id="main" class="wrap" tabindex="-1">
 ${body}
 </main>
 <footer class="site">${SITE_NAME} - local deals worldwide. <a href="/about">About</a> · <a href="/contact">Contact</a> · <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a></footer>
@@ -758,10 +763,17 @@ const injectIntoShell = (shell: string, meta: PageMeta, body: string): string =>
   const head = [...extra, `<style>${DP_CSS}</style>`].join('\n    ');
   html = html.replace(/<\/head>/i, `    ${head}\n  </head>`);
 
-  // Drop the real page into the app mount point, with a discreet footer so a
-  // crawler that does not run JavaScript still sees the legal links. React
-  // replaces the whole #root subtree on boot, so visitors never see it twice.
-  html = html.replace(/<div id="root"><\/div>/i, `<div id="root">${body}${SITE_FOOTER}</div>`);
+  // Every shell page gets the same keyboard skip link, even when the shell was
+  // built before it existed.
+  if (!/class="skip-link"/i.test(html)) {
+    html = html.replace(/<body([^>]*)>/i, `<body$1><a class="skip-link" href="#main">Skip to content</a>`);
+  }
+
+  // Drop the real page into the app mount point, wrapped in the main landmark,
+  // with a discreet footer so a crawler that does not run JavaScript still sees
+  // the legal links. React replaces the whole #root subtree on boot, so
+  // visitors never see it twice.
+  html = html.replace(/<div id="root"><\/div>/i, `<div id="root"><main id="main" tabindex="-1">${body}</main>${SITE_FOOTER}</div>`);
 
   return html;
 };

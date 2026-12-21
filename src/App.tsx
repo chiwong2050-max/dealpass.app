@@ -66,49 +66,51 @@ const AppContent = () => {
   return (
     <div className={`min-h-screen bg-gray-50 dark:bg-gray-900 ${!hideNav ? 'pb-20 md:pb-0' : ''}`}>
       {!hideNav && <SiteHeader />}
-      <Suspense fallback={<PageLoader />}>
-        <Routes>
-          <Route path="/" element={<Index />} />
-          <Route path="/about" element={<About />} />
-          <Route path="/terms" element={<Terms />} />
-          <Route path="/privacy" element={<Privacy />} />
-          <Route path="/contact" element={<Contact />} />
-          <Route path="/faq" element={<Faq />} />
-          <Route path="/how-it-works" element={<HowItWorks />} />
-          <Route path="/for-businesses" element={<ForBusinesses />} />
-          <Route path="/for-businesses/counter-card" element={<CounterCard />} />
-          <Route path="/my-list" element={<ShareList />} />
-          <Route path="/agent-program" element={<AgentProgram />} />
-          <Route path="/login" element={<Login />} />
-          <Route path="/signup" element={<Signup />} />
-          
-          {/* Standard Route */}
-          <Route path="/offers" element={<OffersPage />} />
-          <Route path="/offers/:id" element={<OfferDetailsPage />} />
-          
-          {/* Beautiful SEO Route */}
-          <Route path="/deal/:slugId" element={<OfferDetailsPage />} />
-          
-          {/* Protected Routes */}
-          <Route path="/profile" element={<ProtectedRoute><Profile /></ProtectedRoute>} />
-          <Route path="/my-coupons" element={<ProtectedRoute><MyCoupons /></ProtectedRoute>} />
-          <Route path="/scan" element={<ProtectedRoute><ScanRedeem /></ProtectedRoute>} />
-          <Route path="/create-business" element={<ProtectedRoute><CreateBusiness /></ProtectedRoute>} />
-          <Route path="/create-offer" element={<ProtectedRoute><CreateOffer /></ProtectedRoute>} />
-          <Route path="/business/dashboard" element={<ProtectedRoute><BusinessDashboard /></ProtectedRoute>} />
-          <Route path="/staff-tools" element={<ProtectedRoute><StaffTools /></ProtectedRoute>} />
-          <Route path="/business/subscription" element={<ProtectedRoute><BusinessSubscription /></ProtectedRoute>} />
-          <Route path="/user/subscription" element={<ProtectedRoute><UserSubscription /></ProtectedRoute>} />
-          <Route path="/buy-credits" element={<ProtectedRoute><BuyCredits /></ProtectedRoute>} />
-          <Route path="/earn-credits" element={<ProtectedRoute><EarnCredits /></ProtectedRoute>} />
-          <Route path="/admin/dashboard" element={<ProtectedRoute><AdminDashboard /></ProtectedRoute>} />
-          
-          {/* Internal Resources - Protected */}
-          <Route path="/partner-resources" element={<ProtectedRoute><PartnerResources /></ProtectedRoute>} />
-          
-          <Route path="*" element={<NotFound />} />
-        </Routes>
-      </Suspense>
+      <main id="main" tabIndex={-1}>
+        <Suspense fallback={<PageLoader />}>
+          <Routes>
+            <Route path="/" element={<Index />} />
+            <Route path="/about" element={<About />} />
+            <Route path="/terms" element={<Terms />} />
+            <Route path="/privacy" element={<Privacy />} />
+            <Route path="/contact" element={<Contact />} />
+            <Route path="/faq" element={<Faq />} />
+            <Route path="/how-it-works" element={<HowItWorks />} />
+            <Route path="/for-businesses" element={<ForBusinesses />} />
+            <Route path="/for-businesses/counter-card" element={<CounterCard />} />
+            <Route path="/my-list" element={<ShareList />} />
+            <Route path="/agent-program" element={<AgentProgram />} />
+            <Route path="/login" element={<Login />} />
+            <Route path="/signup" element={<Signup />} />
+            
+            {/* Standard Route */}
+            <Route path="/offers" element={<OffersPage />} />
+            <Route path="/offers/:id" element={<OfferDetailsPage />} />
+            
+            {/* Beautiful SEO Route */}
+            <Route path="/deal/:slugId" element={<OfferDetailsPage />} />
+            
+            {/* Protected Routes */}
+            <Route path="/profile" element={<ProtectedRoute><Profile /></ProtectedRoute>} />
+            <Route path="/my-coupons" element={<ProtectedRoute><MyCoupons /></ProtectedRoute>} />
+            <Route path="/scan" element={<ProtectedRoute><ScanRedeem /></ProtectedRoute>} />
+            <Route path="/create-business" element={<ProtectedRoute><CreateBusiness /></ProtectedRoute>} />
+            <Route path="/create-offer" element={<ProtectedRoute><CreateOffer /></ProtectedRoute>} />
+            <Route path="/business/dashboard" element={<ProtectedRoute><BusinessDashboard /></ProtectedRoute>} />
+            <Route path="/staff-tools" element={<ProtectedRoute><StaffTools /></ProtectedRoute>} />
+            <Route path="/business/subscription" element={<ProtectedRoute><BusinessSubscription /></ProtectedRoute>} />
+            <Route path="/user/subscription" element={<ProtectedRoute><UserSubscription /></ProtectedRoute>} />
+            <Route path="/buy-credits" element={<ProtectedRoute><BuyCredits /></ProtectedRoute>} />
+            <Route path="/earn-credits" element={<ProtectedRoute><EarnCredits /></ProtectedRoute>} />
+            <Route path="/admin/dashboard" element={<ProtectedRoute><AdminDashboard /></ProtectedRoute>} />
+            
+            {/* Internal Resources - Protected */}
+            <Route path="/partner-resources" element={<ProtectedRoute><PartnerResources /></ProtectedRoute>} />
+            
+            <Route path="*" element={<NotFound />} />
+          </Routes>
+        </Suspense>
+      </main>
 
       <Footer />
 

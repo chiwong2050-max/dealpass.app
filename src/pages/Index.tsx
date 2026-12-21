@@ -45,7 +45,7 @@ const Index = () => {
   return (
     <div className="min-h-screen bg-white dark:bg-gray-900">
 
-      <main className="px-4 space-y-12 pb-8">
+      <div className="px-4 space-y-12 pb-8">
 
           {/* 1. BUSINESS HERO - one solid main button (Post a deal) */}
           <div className="text-center pt-8 space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-700 max-w-2xl mx-auto">
@@ -272,7 +272,7 @@ const Index = () => {
               </div>
           )}
 
-      </main>
+      </div>
     </div>
   );
 };
