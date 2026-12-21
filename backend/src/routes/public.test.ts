@@ -325,6 +325,11 @@ describe('server-rendered public pages', () => {
     expect(res.text).toContain('property="og:image"');
     expect(res.text).toContain('property="og:image:alt"');
     expect(res.text).toContain('name="twitter:card"');
+    // A visible breadcrumb and its matching BreadcrumbList structured data.
+    expect(res.text).toContain('aria-label="Breadcrumb"');
+    expect(res.text).toContain('<a href="https://dealpass.test/">Home</a>');
+    expect(res.text).toContain('<span aria-current="page">What we can&#39;t list</span>');
+    expect(res.text).toContain('"@type":"BreadcrumbList"');
     // Standalone HTML: this page must not boot the SPA shell.
     expect(res.text).not.toContain('id="root"');
   });
@@ -436,6 +441,7 @@ describe('structured data (JSON-LD)', () => {
     `/biz/${businessId}`,
     '/deals/AU/Bendigo',
     '/faq',
+    '/listing-policy/',
   ];
 
   it('embeds valid, parseable JSON-LD with a BreadcrumbList on every sampled page', async () => {

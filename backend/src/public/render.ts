@@ -97,6 +97,13 @@ const DP_CSS = `
 .dp-btn{display:inline-block;background:#2563eb;color:#fff;text-decoration:none;font-weight:700;padding:12px 20px;border-radius:10px;margin:6px 8px 0 0}
 .dp-btn-alt{background:#fff;color:#2563eb;border:1px solid #2563eb}
 .dp-muted{color:#64748b;font-size:14px}
+.dp-crumbs{font-size:13px;margin:0 0 12px}
+.dp-crumbs ol{list-style:none;display:flex;flex-wrap:wrap;align-items:center;padding:0;margin:0}
+.dp-crumbs li{display:flex;align-items:center}
+.dp-crumbs li+li::before{content:"\\203A";margin:0 6px;color:#94a3b8}
+.dp-crumbs a{color:#2563eb;text-decoration:none}
+.dp-crumbs a:hover{text-decoration:underline}
+.dp-crumbs [aria-current]{color:#64748b}
 .dp-empty{text-align:center;padding:22px 12px}
 .dp-offer{list-style:none;padding:12px 0;border-bottom:1px solid #f1f5f9}
 .dp-offer:last-child{border-bottom:0}
@@ -137,6 +144,24 @@ const crumbsFor = (meta: PageMeta): Crumb[] => {
   if (meta.breadcrumbs && meta.breadcrumbs.length) return meta.breadcrumbs;
   const origin = originOf(meta.canonical);
   return [{ name: 'Home', url: origin ? `${origin}/` : '/' }];
+};
+
+/**
+ * A small visible breadcrumb matching the BreadcrumbList JSON-LD. Only pages
+ * that declare a real path get one (a lone "Home" crumb is not a breadcrumb).
+ */
+const renderCrumbs = (meta: PageMeta): string => {
+  const crumbs = meta.breadcrumbs || [];
+  if (crumbs.length < 2) return '';
+  const items = crumbs
+    .map((crumb, index) => {
+      const label = escapeHtml(crumb.name);
+      return index === crumbs.length - 1
+        ? `<li><span aria-current="page">${label}</span></li>`
+        : `<li><a href="${escapeHtml(crumb.url)}">${label}</a></li>`;
+    })
+    .join('');
+  return `<nav class="dp-crumbs" aria-label="Breadcrumb"><ol>${items}</ol></nav>`;
 };
 
 /**
@@ -1030,6 +1055,7 @@ export const renderTextPage = (input: TextPageInput, shell: string | null = null
   const note = input.note ? `<p class="dp-muted">${escapeHtml(input.note)}</p>` : '';
 
   const body = `
+${renderCrumbs(input.meta)}
 <div class="dp-card">
   <h1>${escapeHtml(input.heading)}</h1>
   <p class="dp-muted">${escapeHtml(input.intro)}</p>
