@@ -297,6 +297,38 @@ describe('server-rendered public pages', () => {
     expect(res.text.match(/<h1>/g)?.length).toBe(1);
   });
 
+  it('/offers explains how to find a deal near you and keeps the city links', async () => {
+    const res = await request(app).get('/offers');
+
+    expect(res.status).toBe(200);
+    expect(res.text).toContain('How to find deals near you');
+    expect(res.text).toContain('Deals by city');
+  });
+
+  it('/post links the listing policy and gives approval tips', async () => {
+    const res = await request(app).get('/post');
+
+    expect(res.status).toBe(200);
+    expect(res.text).toContain('Tips for a deal that gets approved');
+    expect(res.text).toContain('href="/listing-policy/"');
+  });
+
+  it('/listing-policy/ is server-rendered with an absolute canonical and social tags', async () => {
+    const res = await request(app).get('/listing-policy/');
+
+    expect(res.status).toBe(200);
+    expect(res.text).toContain('<h1>What we can&#39;t list</h1>');
+    expect(res.text).toContain('<link rel="canonical" href="https://dealpass.test/listing-policy/" />');
+    expect(res.text).toContain('property="og:title"');
+    expect(res.text).toContain('property="og:description"');
+    expect(res.text).toContain('property="og:url" content="https://dealpass.test/listing-policy/"');
+    expect(res.text).toContain('property="og:image"');
+    expect(res.text).toContain('property="og:image:alt"');
+    expect(res.text).toContain('name="twitter:card"');
+    // Standalone HTML: this page must not boot the SPA shell.
+    expect(res.text).not.toContain('id="root"');
+  });
+
   it('server-renders the about page with its heading', async () => {
     const res = await request(app).get('/about');
 

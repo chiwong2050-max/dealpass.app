@@ -868,6 +868,64 @@ const COUNTER_CARD_PAGE: TextPageInput = {
   cta: { label: 'Post a deal', href: '/post' },
 };
 
+// The listing policy is a trust page linked from the posting flow and listed in
+// the sitemap, so it stays indexable like the live policy page it mirrors.
+const LISTING_POLICY_PAGE: TextPageInput = {
+  meta: {
+    title: "What we can't list",
+    description:
+      "What we can't list: adult services, gambling, vape and tobacco, drugs, weapons, counterfeits, scams and other restricted listings.",
+    canonical: `${siteUrl}/listing-policy/`,
+    image: OG_IMAGE,
+    imageAlt: 'DealPass logo - local deals worldwide',
+    noindex: false,
+    breadcrumbs: [
+      { name: 'Home', url: `${siteUrl}/` },
+      { name: "What we can't list", url: `${siteUrl}/listing-policy/` },
+    ],
+  },
+  heading: "What we can't list",
+  intro:
+    'DealPass is a free directory for real, lawful businesses, places, events and listings. To keep it safe and useful for everyone, we do not list:',
+  sections: [
+    {
+      bullets: [
+        'Adult or sexual services, including adult shops, strip clubs, brothels, sexual entertainment and adult content.',
+        'Escort services, and dating or companionship offered for pay.',
+        'Gambling, casinos, betting and wagering.',
+        'Tobacco, vapes, e-cigarettes, cannabis, CBD and related products.',
+        'Illegal or recreational drugs, and drug paraphernalia.',
+        'Weapons, firearms, ammunition and explosives.',
+        'Counterfeit, replica or knock-off goods.',
+        'Hacking or cracking services, and fake or forged documents such as IDs, licences or certificates.',
+        'Get-rich-quick offers, multi-level marketing (MLM), crypto or investment schemes, and payday loans.',
+        'Buying or selling airline miles, loyalty points, or reselling tickets.',
+        'Hate, violence, or shocking or disturbing content.',
+        'Medical claims that are not allowed, such as promising to cure a disease.',
+        'Anything that is illegal where the listing is located.',
+      ],
+    },
+    {
+      paragraphs: [
+        'This list follows common advertising rules, including the Google AdSense and publisher policies on prohibited and restricted content. It is not exhaustive. We may also decline listings that are misleading, spam, or not real.',
+      ],
+    },
+    {
+      heading: 'What happens if a listing breaks these rules',
+      paragraphs: [
+        'A listing may be held for review before it appears, edited, or removed. New listings and changes may be checked automatically, and a person may review them.',
+      ],
+    },
+    {
+      heading: 'Think we made a mistake?',
+      paragraphs: [
+        'If your listing was held or removed and you think it should be allowed, reply to the email you heard from us on, or contact our support team, and include the listing name and link.',
+      ],
+    },
+  ],
+  cta: { label: 'Contact us', href: '/contact' },
+};
+
 /**
  * Resolve a text page's robots rule at request time (rather than when this
  * module is first imported) so the INDEX_PUBLIC_PAGES switch takes effect
@@ -904,6 +962,12 @@ router.get('/for-businesses/counter-card', (_req: Request, res: Response) => {
     res,
     renderTextPage(withIndexing(COUNTER_CARD_PAGE, '/for-businesses/counter-card'), loadShell())
   );
+});
+
+// The policy page is standalone plain HTML: it is not an SPA route, so it must
+// never boot the React shell (which would render the app's not-found page).
+router.get('/listing-policy/', (_req: Request, res: Response) => {
+  sendHtml(res, renderTextPage(LISTING_POLICY_PAGE, null));
 });
 
 // GET /faq - a real, indexable FAQ page with FAQPage structured data.

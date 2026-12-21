@@ -425,6 +425,17 @@ export const renderPostPage = (input: PostPageInput): string => {
   <p>Every deal is checked by a person before it goes live. We keep listings family-safe and
   honest, so most reviews are quick. You will get an email when your deal is approved.</p>
 </div>
+<div class="card">
+  <h2>Tips for a deal that gets approved</h2>
+  <ul class="terms">
+    <li>Say what the customer gets in the title, for example "2-for-1 burgers" rather than "Great deal".</li>
+    <li>Describe exactly what is included, and list any conditions such as one per customer or weekdays only.</li>
+    <li>Choose a realistic end date, and keep the deal available while it runs.</li>
+    <li>Add a real photo of your business or the offer if you have one.</li>
+    <li>Make sure the price or discount is accurate and the offer is lawful where you trade.</li>
+  </ul>
+  <p class="muted">Before you submit, check <a href="/listing-policy/">what we can't list</a>.</p>
+</div>
 <form class="card" method="post" action="/post">
   <h2>Step 1 - Your email</h2>
   <p><input name="email" type="email" required value="${escapeHtml(input.email)}" placeholder="you@example.com" style="${inputStyle}" /></p>
@@ -900,6 +911,9 @@ export const renderOffersPage = (input: OffersPageInput, shell: string | null = 
   const body = `
 <div class="dp-card">
   <h1>Local deals near you</h1>
+  <p>DealPass lists live deals from local restaurants, cafes, salons, gyms, studios and shops.
+  Type your suburb or postcode to narrow the list, or browse the newest offers below. Every deal
+  is posted by the business itself and checked by a person before it appears here.</p>
   <form class="dp-loc" method="get" action="/offers">
     <div style="flex:1 1 220px;min-width:0">
       <label for="location">Type your suburb or postcode</label>
@@ -915,6 +929,16 @@ export const renderOffersPage = (input: OffersPageInput, shell: string | null = 
 <section class="dp-card">
   ${input.offers.length ? offerRows(input.offers) : EMPTY_DEALS}
   ${offersPager(input.location, input.page, input.pageCount)}
+</section>
+<section class="dp-card">
+  <h2>How to find deals near you</h2>
+  <ol>
+    <li>Type your suburb or postcode in the box above and pick it from the list.</li>
+    <li>Browse the deals that come back, or use the city links below to explore a whole area.</li>
+    <li>Open a deal to see what is included, when it is valid and any conditions.</li>
+    <li>Save it to your pass and show it on your phone when you pay.</li>
+  </ol>
+  <p class="dp-muted">"Near me" only uses your device location if you tap it - typing a place always works.</p>
 </section>
 ${cityGroups}`;
 
