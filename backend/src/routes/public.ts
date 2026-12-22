@@ -677,6 +677,35 @@ const CONTACT_PAGE: TextPageInput = {
     'We are happy to help with any question about DealPass, your account, or your business listing. Pick the option below that fits best, or email us directly.',
   sections: [
     {
+      heading: 'Send us a message',
+      paragraphs: [
+        'Fill in the form below and we will open your email app with your message ready to send. You can also email support@dealpass.app directly.',
+      ],
+      html: `<form class="dp-form" action="mailto:support@dealpass.app" method="post" enctype="text/plain">
+    <p>
+      <label for="contact-name">Your name</label>
+      <input id="contact-name" name="name" type="text" autocomplete="name" required />
+    </p>
+    <p>
+      <label for="contact-email">Your email</label>
+      <input id="contact-email" name="email" type="email" autocomplete="email" required />
+    </p>
+    <p>
+      <label for="contact-topic">Topic</label>
+      <input id="contact-topic" name="topic" type="text" placeholder="What is this about? (optional)" />
+    </p>
+    <p>
+      <label for="contact-message">Message</label>
+      <textarea id="contact-message" name="message" rows="6" required placeholder="How can we help?"></textarea>
+    </p>
+    <div class="dp-hp" aria-hidden="true">
+      <label for="contact-website">Website</label>
+      <input id="contact-website" name="website" type="text" tabindex="-1" autocomplete="off" />
+    </div>
+    <button type="submit">Send message</button>
+  </form>`,
+    },
+    {
       heading: 'Email support',
       paragraphs: [
         'The best way to reach a person is email: write to support@dealpass.app and we will get back to you as soon as we can. To help us answer quickly, please include the following where it applies:',

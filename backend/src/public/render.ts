@@ -117,6 +117,11 @@ const DP_CSS = `
 .dp-loc label{display:block;font-size:13px;color:#475569;margin-bottom:4px}
 .dp-loc input{flex:1 1 200px;min-width:0;padding:10px;border:1px solid #cbd5e1;border-radius:8px}
 .dp-loc button{background:#2563eb;color:#fff;border:0;font-weight:700;padding:11px 18px;border-radius:8px;cursor:pointer}
+.dp-form label{display:block;font-weight:600;font-size:14px;margin:12px 0 4px}
+.dp-form input,.dp-form textarea{width:100%;padding:10px;border:1px solid #cbd5e1;border-radius:8px;font:inherit;background:#fff;color:#0f172a}
+.dp-form textarea{min-height:120px;resize:vertical}
+.dp-form button{background:#2563eb;color:#fff;border:0;font:inherit;font-weight:700;padding:12px 20px;border-radius:10px;cursor:pointer;margin-top:12px}
+.dp-form .dp-hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
 .dp-pager{margin:16px 0;display:flex;flex-wrap:wrap;gap:8px}
 .dp-pager a,.dp-pager span{padding:8px 12px;border:1px solid #cbd5e1;border-radius:8px;text-decoration:none;color:#2563eb;font-size:14px}
 .dp-pager .dp-cur{background:#2563eb;color:#fff;border-color:#2563eb}
@@ -131,6 +136,8 @@ const DP_CSS = `
 .dp-offer{border-color:#334155}
 .dp-offer-title{color:#e2e8f0}
 .dp-hero p,.dp-muted,.dp-offer-meta{color:#94a3b8}
+.dp-form input,.dp-form textarea{background:#0f172a;color:#e2e8f0;border-color:#334155}
+.dp-form label{color:#cbd5e1}
 }
 `;
 
@@ -1038,6 +1045,8 @@ export interface TextSection {
   heading?: string;
   paragraphs?: string[];
   bullets?: string[];
+  /** Trusted HTML block (for example a form), rendered as-is. Never pass user input. */
+  html?: string;
 }
 
 export interface TextPageInput {
@@ -1059,7 +1068,7 @@ export const renderTextPage = (input: TextPageInput, shell: string | null = null
         s.bullets && s.bullets.length
           ? `<ul>${s.bullets.map((b) => `<li>${escapeHtml(b)}</li>`).join('')}</ul>`
           : '';
-      return `<section class="dp-card">${heading}${paragraphs}${bullets}</section>`;
+      return `<section class="dp-card">${heading}${paragraphs}${bullets}${s.html || ''}</section>`;
     })
     .join('\n');
 

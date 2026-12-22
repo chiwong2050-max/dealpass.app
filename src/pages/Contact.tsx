@@ -1,11 +1,36 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, Mail, MessageCircle, Store } from 'lucide-react';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
+import { ArrowLeft, Mail, MessageCircle, Send, Store } from 'lucide-react';
 import { useNavigate, Link } from 'react-router-dom';
+
+const SUPPORT_EMAIL = 'support@dealpass.app';
 
 const Contact = () => {
   const navigate = useNavigate();
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
+  const [topic, setTopic] = useState('');
+  const [message, setMessage] = useState('');
+  // Hidden honeypot: a real visitor never sees or fills this field.
+  const [website, setWebsite] = useState('');
+  const [status, setStatus] = useState('');
+
+  const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    // A filled honeypot means a bot: ignore the submission.
+    if (website.trim()) return;
+
+    const subject = topic.trim() ? `DealPass contact: ${topic.trim()}` : 'DealPass contact';
+    const body = `Name: ${name.trim()}\nEmail: ${email.trim()}\n\n${message.trim()}`;
+    window.location.href = `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+    setStatus(
+      'Your email app should open with the message ready to send. If it does not, email support@dealpass.app directly.'
+    );
+  };
 
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-gray-900 py-12 px-4">
@@ -26,6 +51,88 @@ const Contact = () => {
                     We are happy to help with any question about DealPass, your account, or your
                     business listing. Pick the option below that fits best, or email us directly.
                 </p>
+
+                <section>
+                    <h2 className="text-xl font-bold text-gray-900 dark:text-white mb-2 flex items-center gap-2">
+                        <Send className="h-5 w-5 text-primary" /> Send us a message
+                    </h2>
+                    <p className="mb-4">
+                        Fill in the form and we will open your email app with the message ready to send.
+                        You can also email{' '}
+                        <a href="mailto:support@dealpass.app" className="text-blue-600 underline dark:text-blue-400">
+                            support@dealpass.app
+                        </a>{' '}
+                        directly.
+                    </p>
+                    <form onSubmit={handleSubmit} className="space-y-4">
+                        <div className="grid gap-4 sm:grid-cols-2">
+                            <div className="space-y-2">
+                                <Label htmlFor="contact-name">Your name</Label>
+                                <Input
+                                    id="contact-name"
+                                    name="name"
+                                    autoComplete="name"
+                                    required
+                                    value={name}
+                                    onChange={(e) => setName(e.target.value)}
+                                />
+                            </div>
+                            <div className="space-y-2">
+                                <Label htmlFor="contact-email">Your email</Label>
+                                <Input
+                                    id="contact-email"
+                                    name="email"
+                                    type="email"
+                                    autoComplete="email"
+                                    required
+                                    value={email}
+                                    onChange={(e) => setEmail(e.target.value)}
+                                />
+                            </div>
+                        </div>
+                        <div className="space-y-2">
+                            <Label htmlFor="contact-topic">Topic</Label>
+                            <Input
+                                id="contact-topic"
+                                name="topic"
+                                placeholder="What is this about? (optional)"
+                                value={topic}
+                                onChange={(e) => setTopic(e.target.value)}
+                            />
+                        </div>
+                        <div className="space-y-2">
+                            <Label htmlFor="contact-message">Message</Label>
+                            <Textarea
+                                id="contact-message"
+                                name="message"
+                                rows={6}
+                                required
+                                placeholder="How can we help?"
+                                value={message}
+                                onChange={(e) => setMessage(e.target.value)}
+                            />
+                        </div>
+                        <div className="hidden" aria-hidden="true">
+                            <Label htmlFor="contact-website">Website</Label>
+                            <Input
+                                id="contact-website"
+                                name="website"
+                                tabIndex={-1}
+                                autoComplete="off"
+                                value={website}
+                                onChange={(e) => setWebsite(e.target.value)}
+                            />
+                        </div>
+                        <Button type="submit">
+                            <Send /> Send message
+                        </Button>
+                        {status && (
+                            <p role="status" className="text-sm text-green-700 dark:text-green-400">
+                                {status}
+                            </p>
+                        )}
+                    </form>
+                </section>
 
                 <section>
                     <h2 className="text-xl font-bold text-gray-900 dark:text-white mb-2 flex items-center gap-2">
