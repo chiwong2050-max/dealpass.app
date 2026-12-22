@@ -457,6 +457,7 @@ describe('structured data (JSON-LD)', () => {
     `/biz/${businessId}`,
     '/deals/AU/Bendigo',
     '/faq',
+    '/partner-resources',
     '/listing-policy/',
   ];
 
@@ -498,6 +499,9 @@ describe('structured data (JSON-LD)', () => {
 
     const faq = await request(app).get('/faq');
     expect(typesOf(faq.text)).toContain('FAQPage');
+
+    const partner = await request(app).get('/partner-resources');
+    expect(typesOf(partner.text)).toContain('FAQPage');
   });
 
   it('never emits ratings or review scores (there are none to prove)', async () => {

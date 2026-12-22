@@ -23,7 +23,7 @@ import {
   renderTextPage,
   HOME_FAQ_ITEMS,
 } from '../public/render';
-import type { TextPageInput } from '../public/render';
+import type { TextPageInput, TextSection } from '../public/render';
 import { faqPage, itemList, localBusiness, place, serialiseJsonLd } from '../public/structuredData';
 import { pageNoindex } from '../public/indexing';
 import { CITY_GROUPS, CITY_LINKS, cityPath } from '../public/cities';
@@ -747,6 +747,36 @@ const CONTACT_PAGE: TextPageInput = {
 // Partner resources: the sales kit the React page shows, rendered as plain
 // HTML so crawlers get a real page instead of the empty app shell. It is a
 // public resource page with real content, so it stays indexable like /faq.
+//
+// The Q&A part of the kit lives in one list so the visible answers and the
+// FAQPage structured data are always the same text.
+const PARTNER_RESOURCES_FAQ: TextSection[] = [
+  {
+    heading: 'What is DealPass?',
+    paragraphs: [
+      "It's a digital deals and promotions app where local businesses can list special offers. Users unlock coupons using credits, so they are serious about visiting.",
+    ],
+  },
+  {
+    heading: 'How does it help my business?',
+    bullets: [
+      'You get more customers, especially in quiet times.',
+      'You only "pay" by offering a discount to people who actually walk in.',
+      "It's risk-free marketing compared to paying for clicks.",
+    ],
+  },
+  {
+    heading: 'Is this like Groupon?',
+    paragraphs: [
+      'No. Groupon usually takes 50% of your revenue. We take 0% commission - you keep 100% of the sale. Posting a deal on DealPass is free today.',
+    ],
+  },
+];
+
+/** The plain text of a section, matching what the visitor reads. */
+const sectionText = (section: TextSection): string =>
+  [...(section.paragraphs || []), ...(section.bullets || [])].join(' ');
+
 const PARTNER_RESOURCES_PAGE: TextPageInput = {
   meta: {
     title: 'DealPass partner resources for local businesses',
@@ -759,6 +789,17 @@ const PARTNER_RESOURCES_PAGE: TextPageInput = {
     breadcrumbs: [
       { name: 'Home', url: `${siteUrl}/` },
       { name: 'Partner resources', url: `${siteUrl}/partner-resources` },
+    ],
+    // The page answers real partner questions, so it carries FAQPage data.
+    jsonLd: [
+      serialiseJsonLd(
+        faqPage(
+          PARTNER_RESOURCES_FAQ.map((item) => ({
+            question: item.heading || '',
+            answer: sectionText(item),
+          }))
+        )
+      ),
     ],
   },
   heading: 'Partner Sales Kit',
@@ -792,26 +833,7 @@ const PARTNER_RESOURCES_PAGE: TextPageInput = {
         "It's automatic. You don't need to build an email list. We do the retargeting for you.",
       ],
     },
-    {
-      heading: 'What is DealPass?',
-      paragraphs: [
-        "It's a digital deals and promotions app where local businesses can list special offers. Users unlock coupons using credits, so they are serious about visiting.",
-      ],
-    },
-    {
-      heading: 'How does it help my business?',
-      bullets: [
-        'You get more customers, especially in quiet times.',
-        'You only "pay" by offering a discount to people who actually walk in.',
-        "It's risk-free marketing compared to paying for clicks.",
-      ],
-    },
-    {
-      heading: 'Is this like Groupon?',
-      paragraphs: [
-        'No. Groupon usually takes 50% of your revenue. We take 0% commission - you keep 100% of the sale. Posting a deal on DealPass is free today.',
-      ],
-    },
+    ...PARTNER_RESOURCES_FAQ,
   ],
   cta: { label: 'Post a deal', href: '/post' },
   note: 'Posting a deal is free today.',
