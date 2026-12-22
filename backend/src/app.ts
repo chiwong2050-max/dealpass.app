@@ -72,7 +72,6 @@ const SPA_EXACT_ROUTES = new Set<string>([
   '/earn-credits',
   '/admin/dashboard',
   '/agent-program',
-  '/partner-resources',
   '/staff-tools',
 ]);
 const SPA_PREFIX_ROUTES = ['/deal/', '/offers/', '/biz/', '/deals/'];
@@ -280,6 +279,7 @@ const STATIC_PAGES: Array<{ path: string; lastmod: string }> = [
   { path: '/faq', lastmod: '2026-12-10' },
   { path: '/how-it-works', lastmod: '2026-12-10' },
   { path: '/for-businesses', lastmod: '2026-12-10' },
+  { path: '/partner-resources', lastmod: '2026-12-22' },
   { path: '/listing-policy/', lastmod: '2026-12-19' },
   { path: '/cards/', lastmod: '2026-12-19' },
 ];

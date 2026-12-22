@@ -1,4 +1,4 @@
-import React from 'react';
+import { useEffect } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
@@ -7,6 +7,14 @@ import { toast } from 'sonner';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 
 const PartnerResources = () => {
+  useEffect(() => {
+    const previous = document.title;
+    document.title = 'DealPass partner resources for local businesses';
+    return () => {
+      document.title = previous;
+    };
+  }, []);
+
   const copyToClipboard = (text: string) => {
     navigator.clipboard.writeText(text);
     toast.success('Copied to clipboard!');
@@ -155,7 +163,7 @@ It's automatic. You don't need to build an email list. We do the retargeting for
                    <AccordionItem value="item-5">
                     <AccordionTrigger className="text-red-600 font-bold">"Is this like Groupon?"</AccordionTrigger>
                     <AccordionContent>
-                       No. Groupon usually takes 50% of your revenue. We take <strong>0% commission</strong>. You keep 100% of the sale. We just charge a small flat membership fee for the technology (or it's free for Foundation Partners).
+                       No. Groupon usually takes 50% of your revenue. We take <strong>0% commission</strong> - you keep 100% of the sale. Posting a deal on DealPass is free today.
                     </AccordionContent>
                   </AccordionItem>
                 </Accordion>

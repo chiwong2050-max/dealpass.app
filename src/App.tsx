@@ -104,8 +104,8 @@ const AppContent = () => {
             <Route path="/earn-credits" element={<ProtectedRoute><EarnCredits /></ProtectedRoute>} />
             <Route path="/admin/dashboard" element={<ProtectedRoute><AdminDashboard /></ProtectedRoute>} />
             
-            {/* Internal Resources - Protected */}
-            <Route path="/partner-resources" element={<ProtectedRoute><PartnerResources /></ProtectedRoute>} />
+            {/* Internal Resources */}
+            <Route path="/partner-resources" element={<PartnerResources />} />
             
             <Route path="*" element={<NotFound />} />
           </Routes>

@@ -468,9 +468,9 @@ router.get('/offers/:id', async (req: Request, res: Response) => {
 // is no cloaking between the server HTML and the page after React loads.
 const ABOUT_PAGE: TextPageInput = {
   meta: {
-    title: 'What is DealPass? - DealPass',
+    title: 'What is DealPass? Free local deals from nearby businesses',
     description:
-      'DealPass is a discovery platform that connects people with deals from local restaurants, activities, beauty services and shops.',
+      'DealPass is a discovery platform for local deals from nearby restaurants, activities, beauty services and shops. Find an offer and save it to your pass.',
     canonical: `${siteUrl}/about`,
     image: OG_IMAGE,
     noindex: pageNoindex('/about'),
@@ -744,13 +744,86 @@ const CONTACT_PAGE: TextPageInput = {
   cta: { label: 'Post a deal', href: '/post' },
 };
 
+// Partner resources: the sales kit the React page shows, rendered as plain
+// HTML so crawlers get a real page instead of the empty app shell. It is a
+// public resource page with real content, so it stays indexable like /faq.
+const PARTNER_RESOURCES_PAGE: TextPageInput = {
+  meta: {
+    title: 'DealPass partner resources for local businesses',
+    description:
+      'Partner resources for DealPass: pitch local businesses with ready-made scripts, the core pitch, walk-in intro, retention ideas and common Q&A.',
+    canonical: `${siteUrl}/partner-resources`,
+    image: OG_IMAGE,
+    imageAlt: 'DealPass logo - local deals worldwide',
+    noindex: false,
+    breadcrumbs: [
+      { name: 'Home', url: `${siteUrl}/` },
+      { name: 'Partner resources', url: `${siteUrl}/partner-resources` },
+    ],
+  },
+  heading: 'Partner Sales Kit',
+  intro:
+    'Resources for the "Local Deal-Maker": everything you need to pitch businesses for DealPass.',
+  sections: [
+    {
+      heading: 'The core DealPass pitch',
+      paragraphs: [
+        'I run a platform called DealPass at dealpass.app.',
+        'Instead of paying a lot for Google or Facebook ads where people might just scroll past, DealPass helps you run clear, trackable promotions that bring real customers to your door.',
+        'We create a dedicated deal page and QR code for your offer. Customers can find it in the app or by scanning your QR in-store.',
+        'When they redeem the offer, we record it, so you can see exactly how many people came from DealPass, and how many come back again when you run new promotions.',
+        "It's like a smarter, digital version of the old coupon books, but easier for you and your customers.",
+      ],
+    },
+    {
+      heading: 'Cold walk-in script',
+      paragraphs: [
+        "Hi [Name], I'm a local partner in your area. I help restaurants fill their empty tables during the mid-week lull (like Tuesday-Wednesday nights).",
+        'I don\'t sell ads. I actually build a "private club" promotion for you inside my app, DealPass.',
+        'For example, we could offer a "Members Only: 2-for-1 Main" strictly between 5pm-7pm on Tuesdays.',
+        "I'll handle the setup and the tech. You just serve the customers. If it works, we can talk about a longer partnership. Interested in a 15-min chat?",
+      ],
+    },
+    {
+      heading: 'The retention engine',
+      paragraphs: [
+        'The "Fish & Chips" strategy (retention): most apps just get you a customer once. We focus on bringing them back.',
+        'Imagine this: you run a "Family Pack Special" this month and 20 people redeem it. Next month, you launch a new "$5 Off" deal. Our AI instantly notifies those 20 people: "Hey, you loved [Business Name] last month. Here is $5 off to go back!"',
+        "It's automatic. You don't need to build an email list. We do the retargeting for you.",
+      ],
+    },
+    {
+      heading: 'What is DealPass?',
+      paragraphs: [
+        "It's a digital deals and promotions app where local businesses can list special offers. Users unlock coupons using credits, so they are serious about visiting.",
+      ],
+    },
+    {
+      heading: 'How does it help my business?',
+      bullets: [
+        'You get more customers, especially in quiet times.',
+        'You only "pay" by offering a discount to people who actually walk in.',
+        "It's risk-free marketing compared to paying for clicks.",
+      ],
+    },
+    {
+      heading: 'Is this like Groupon?',
+      paragraphs: [
+        'No. Groupon usually takes 50% of your revenue. We take 0% commission - you keep 100% of the sale. Posting a deal on DealPass is free today.',
+      ],
+    },
+  ],
+  cta: { label: 'Post a deal', href: '/post' },
+  note: 'Posting a deal is free today.',
+};
+
 // Plain answers for businesses and shoppers. No unprovable claims (no invented
 // customer numbers, no ratings). What costs today: free.
 const HOW_IT_WORKS_PAGE: TextPageInput = {
   meta: {
-    title: 'How DealPass works - DealPass',
+    title: 'How DealPass Works: Free Local Deals & Passes for Businesses',
     description:
-      'How DealPass works for businesses and shoppers: post a deal free, we review it, it goes live, and customers show the pass at the counter.',
+      'How DealPass works: local businesses post a deal free, we review it, and shoppers show the pass on their phone at the counter.',
     canonical: `${siteUrl}/how-it-works`,
     image: OG_IMAGE,
     noindex: pageNoindex('/how-it-works'),
@@ -991,6 +1064,12 @@ router.get('/for-businesses/counter-card', (_req: Request, res: Response) => {
     res,
     renderTextPage(withIndexing(COUNTER_CARD_PAGE, '/for-businesses/counter-card'), loadShell())
   );
+});
+
+// The partner sales kit is a public resource page, so it is rendered for
+// crawlers and kept indexable on purpose (no withIndexing override).
+router.get('/partner-resources', (_req: Request, res: Response) => {
+  sendHtml(res, renderTextPage(PARTNER_RESOURCES_PAGE, loadShell()));
 });
 
 // The policy page is standalone plain HTML: it is not an SPA route, so it must

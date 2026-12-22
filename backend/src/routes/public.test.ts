@@ -342,6 +342,21 @@ describe('server-rendered public pages', () => {
     expect(res.text).toContain('<h1>What is DealPass?</h1>');
   });
 
+  it('server-renders /partner-resources with its own title, canonical and one h1', async () => {
+    const res = await request(app).get('/partner-resources');
+
+    expect(res.status).toBe(200);
+    expect(res.text).toContain('<title>DealPass partner resources for local businesses</title>');
+    expect(res.text).toContain(
+      '<link rel="canonical" href="https://dealpass.test/partner-resources" />'
+    );
+    expect(res.text).toContain('<h1>Partner Sales Kit</h1>');
+    // The real scripts from the React page are in the raw HTML.
+    expect(res.text).toContain('The core DealPass pitch');
+    expect(res.text).toContain('Cold walk-in script');
+    expect(res.text.match(/<h1>/g)?.length).toBe(1);
+  });
+
   it('emits exactly one title, description and canonical per page', async () => {
     const res = await request(app).get('/about');
 
@@ -578,6 +593,7 @@ describe('sitemap', () => {
       '/terms',
       '/offers',
       '/for-businesses',
+      '/partner-resources',
       '/listing-policy/',
       '/cards/',
     ]) {
@@ -595,7 +611,7 @@ describe('sitemap', () => {
 
     const lastmods = [...res.text.matchAll(/<lastmod>([^<]+)<\/lastmod>/g)].map((m) => m[1]);
     // The fixed content pages plus the main city deal pages.
-    expect(lastmods).toHaveLength(12 + CITY_LINKS.length);
+    expect(lastmods).toHaveLength(13 + CITY_LINKS.length);
     // Real content-change dates, not the same "today" stamped on every page.
     expect(new Set(lastmods).size).toBeGreaterThan(1);
     const today = new Date().toISOString().slice(0, 10);

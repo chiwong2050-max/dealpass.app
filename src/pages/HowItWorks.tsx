@@ -9,7 +9,7 @@ import { Store, ShoppingBag, BadgeCheck, Ticket, Info } from 'lucide-react';
 const HowItWorks = () => {
   useEffect(() => {
     const previous = document.title;
-    document.title = 'How DealPass works - DealPass';
+    document.title = 'How DealPass Works: Free Local Deals & Passes for Businesses';
     return () => {
       document.title = previous;
     };
