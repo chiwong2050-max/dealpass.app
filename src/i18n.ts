@@ -23,4 +23,15 @@ i18n
     },
   });
 
+// Keep the document language in step with the switcher for accessibility and
+// for search engines that execute JavaScript.
+const syncDocumentLanguage = (lng: string) => {
+  if (typeof document !== 'undefined') {
+    document.documentElement.lang = lng.split('-')[0];
+  }
+};
+
+i18n.on('languageChanged', syncDocumentLanguage);
+syncDocumentLanguage(i18n.language || 'en');
+
 export default i18n;

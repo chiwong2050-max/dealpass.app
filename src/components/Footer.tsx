@@ -1,8 +1,10 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { Store, Heart, Users, BookOpen, Shield, Coffee } from 'lucide-react';
 
 const Footer = () => {
+  const { t } = useTranslation();
   return (
     <footer className="bg-gray-100 dark:bg-gray-900 border-t border-gray-200 dark:border-gray-800 pt-12 pb-24 md:pb-12 px-6">
       <div className="max-w-6xl mx-auto grid grid-cols-2 md:grid-cols-4 gap-8">
@@ -13,22 +15,22 @@ const Footer = () => {
           <ul className="space-y-2 text-sm text-gray-600 dark:text-gray-400">
             <li>
                 <Link to="/about" className="hover:text-primary flex items-center gap-2">
-                    About Us
+                    {t('footer.about')}
                 </Link>
             </li>
             <li>
                 <Link to="/terms" className="hover:text-primary">
-                    Terms of Service
+                    {t('footer.terms')}
                 </Link>
             </li>
             <li>
                 <Link to="/privacy" className="hover:text-primary">
-                    Privacy Policy
+                    {t('footer.privacy')}
                 </Link>
             </li>
             <li>
                 <Link to="/contact" className="hover:text-primary">
-                    Contact Us
+                    {t('footer.contact')}
                 </Link>
             </li>
           </ul>
@@ -37,12 +39,12 @@ const Footer = () => {
         {/* Col 2: For Business */}
         <div className="space-y-4">
           <h4 className="font-bold text-gray-900 dark:text-white flex items-center gap-2">
-             <Store className="w-4 h-4" /> Partners
+             <Store className="w-4 h-4" /> {t('footer.partners')}
           </h4>
           <ul className="space-y-2 text-sm text-gray-600 dark:text-gray-400">
             <li>
                 <Link to="/create-business" className="hover:text-primary font-medium text-blue-600 dark:text-blue-400">
-                    Register Business
+                    {t('footer.register_business')}
                 </Link>
             </li>
           </ul>
@@ -50,9 +52,9 @@ const Footer = () => {
 
         {/* Col 3: Support */}
         <div className="space-y-4">
-          <h4 className="font-bold text-gray-900 dark:text-white">Support</h4>
+          <h4 className="font-bold text-gray-900 dark:text-white">{t('footer.support')}</h4>
           <p className="text-sm text-gray-500">
-            Need help? Chat with our AI Concierge on the bottom right.
+            {t('footer.support_text')}
           </p>
           <a
             href="https://buymeacoffee.com/aussieloo?ref=dealpass"
@@ -60,18 +62,18 @@ const Footer = () => {
             rel="noopener"
             className="inline-flex items-center gap-2 text-sm font-medium text-amber-600 hover:text-amber-700 dark:text-amber-400 dark:hover:text-amber-300"
           >
-            <Coffee className="w-4 h-4" /> Buy me a coffee
+            <Coffee className="w-4 h-4" /> {t('footer.buy_coffee')}
           </a>
           <div className="pt-2">
              <div className="flex items-center gap-2 text-xs text-gray-400">
-                <Shield className="w-3 h-3" /> Secure Platform
+                <Shield className="w-3 h-3" /> {t('footer.secure_platform')}
              </div>
           </div>
         </div>
 
         {/* Col 4: Our other free apps */}
         <div className="space-y-4">
-          <h4 className="font-bold text-gray-900 dark:text-white">Our other free apps</h4>
+          <h4 className="font-bold text-gray-900 dark:text-white">{t('footer.other_apps')}</h4>
           <ul className="space-y-2 text-sm text-gray-600 dark:text-gray-400">
             <li>
                 <a
@@ -119,10 +121,10 @@ const Footer = () => {
 
       {/* Related free apps - discreet courtesy cross-links to sister apps by the same publisher */}
       <nav
-        aria-label="Related free apps"
+        aria-label={t('footer.related_apps_label')}
         className="related-free-apps max-w-6xl mx-auto mt-12 pt-8 border-t border-gray-200 dark:border-gray-800 text-center text-xs text-gray-400 leading-relaxed"
       >
-        <span className="text-gray-400 dark:text-gray-500">Related free apps: </span>
+        <span className="text-gray-400 dark:text-gray-500">{t('footer.related_apps')}: </span>
         <a href="https://classifind.online/" className="underline hover:text-primary">
           ClassiFind — free classifieds in Australia
         </a>
@@ -138,13 +140,13 @@ const Footer = () => {
 
       <div className="max-w-6xl mx-auto mt-12 pt-8 border-t border-gray-200 dark:border-gray-800 text-center text-xs text-gray-400">
         <p>
-          Deals are listed by merchants and used at your own risk. See the{' '}
+          {t('footer.disclaimer')}{' '}
           <Link to="/terms" className="underline hover:text-primary">
-            Terms
+            {t('footer.terms_link')}
           </Link>
           .
         </p>
-        <p className="mt-2">&copy; {new Date().getFullYear()} DealPass. All rights reserved.</p>
+        <p className="mt-2">&copy; {new Date().getFullYear()} DealPass. {t('footer.rights')}</p>
         <p className="mt-2 text-gray-300 dark:text-gray-600">v{__APP_VERSION__}</p>
       </div>
     </footer>

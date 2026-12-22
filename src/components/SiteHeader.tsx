@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
 import { Button } from '@/components/ui/button';
 import RegionLanguageSelector from '@/components/RegionLanguageSelector';
+import { useTranslation } from 'react-i18next';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -20,8 +21,9 @@ import { Coins, Menu, Store } from 'lucide-react';
  */
 const SiteHeader = () => {
   const { isAuthenticated, user, logout } = useAuth();
+  const { t } = useTranslation();
 
-  const displayName = user?.name?.trim() || user?.email || 'Account';
+  const displayName = user?.name?.trim() || user?.email || t('header.account');
   const creditBalance = user?.creditBalance ?? 0;
   const isAdmin = user?.role === 'ADMIN';
   const isBusinessOwner = user?.role === 'BUSINESS_OWNER';
@@ -43,20 +45,20 @@ const SiteHeader = () => {
               to="/my-coupons"
               className="text-base font-semibold text-gray-700 hover:text-blue-600 dark:text-gray-200 dark:hover:text-blue-400"
             >
-              My deals
+              {t('header.my_deals')}
             </Link>
             <Link
               to="/profile"
               className="text-base font-semibold text-gray-700 hover:text-blue-600 dark:text-gray-200 dark:hover:text-blue-400"
             >
-              Account
+              {t('header.account')}
             </Link>
             {(isBusinessOwner || isAdmin) && (
               <Link
                 to="/business/dashboard"
                 className="text-base font-semibold text-gray-700 hover:text-blue-600 dark:text-gray-200 dark:hover:text-blue-400"
               >
-                Business
+                {t('header.business')}
               </Link>
             )}
             {isAdmin && (
@@ -64,7 +66,7 @@ const SiteHeader = () => {
                 to="/admin/dashboard"
                 className="text-base font-semibold text-gray-700 hover:text-blue-600 dark:text-gray-200 dark:hover:text-blue-400"
               >
-                Admin
+                {t('header.admin')}
               </Link>
             )}
             <span className="flex items-center gap-1.5 min-w-0">
@@ -76,7 +78,7 @@ const SiteHeader = () => {
               </span>
             </span>
             <Button variant="outline" onClick={logout} className="text-base font-semibold">
-              Log out
+              {t('header.logout')}
             </Button>
           </nav>
         )}
@@ -86,11 +88,11 @@ const SiteHeader = () => {
           <nav className="hidden md:flex items-center gap-2">
             <Link to="/login">
               <Button variant="ghost" className="text-base font-semibold">
-                Log in
+                {t('header.login')}
               </Button>
             </Link>
             <Link to="/signup">
-              <Button className="text-base font-semibold">Sign up</Button>
+              <Button className="text-base font-semibold">{t('header.signup')}</Button>
             </Link>
           </nav>
         )}
@@ -104,7 +106,7 @@ const SiteHeader = () => {
               variant="outline"
               size="icon"
               className="md:hidden h-10 w-10 rounded-full"
-              aria-label="Open menu"
+              aria-label={t('header.open_menu')}
             >
               <Menu className="h-5 w-5" />
             </Button>
@@ -117,26 +119,26 @@ const SiteHeader = () => {
                     {displayName}
                   </div>
                   <div className="flex items-center gap-1 text-base font-semibold text-amber-600 dark:text-amber-400">
-                    <Coins className="w-4 h-4" /> {creditBalance} credits
+                    <Coins className="w-4 h-4" /> {creditBalance} {t('header.credits')}
                   </div>
                 </DropdownMenuLabel>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem asChild className="text-base font-semibold py-2.5 cursor-pointer">
-                  <Link to="/my-coupons">My deals</Link>
+                  <Link to="/my-coupons">{t('header.my_deals')}</Link>
                 </DropdownMenuItem>
                 <DropdownMenuItem asChild className="text-base font-semibold py-2.5 cursor-pointer">
-                  <Link to="/profile">Account</Link>
+                  <Link to="/profile">{t('header.account')}</Link>
                 </DropdownMenuItem>
                 {(isBusinessOwner || isAdmin) && (
                   <DropdownMenuItem asChild className="text-base font-semibold py-2.5 cursor-pointer">
                     <Link to="/business/dashboard">
-                      <Store className="w-4 h-4 mr-2" /> Business
+                      <Store className="w-4 h-4 mr-2" /> {t('header.business')}
                     </Link>
                   </DropdownMenuItem>
                 )}
                 {isAdmin && (
                   <DropdownMenuItem asChild className="text-base font-semibold py-2.5 cursor-pointer">
-                    <Link to="/admin/dashboard">Admin</Link>
+                    <Link to="/admin/dashboard">{t('header.admin')}</Link>
                   </DropdownMenuItem>
                 )}
                 <DropdownMenuSeparator />
@@ -144,16 +146,16 @@ const SiteHeader = () => {
                   onClick={logout}
                   className="text-base font-semibold py-2.5 cursor-pointer text-red-600"
                 >
-                  Log out
+                  {t('header.logout')}
                 </DropdownMenuItem>
               </>
             ) : (
               <>
                 <DropdownMenuItem asChild className="text-base font-semibold py-2.5 cursor-pointer">
-                  <Link to="/login">Log in</Link>
+                  <Link to="/login">{t('header.login')}</Link>
                 </DropdownMenuItem>
                 <DropdownMenuItem asChild className="text-base font-semibold py-2.5 cursor-pointer">
-                  <Link to="/signup">Sign up</Link>
+                  <Link to="/signup">{t('header.signup')}</Link>
                 </DropdownMenuItem>
               </>
             )}
