@@ -132,6 +132,45 @@ const OffersPage = () => {
       fetchOffers(page);
   }, [activeCategory, sortBy, validToday, countryCode, page]); // Re-fetch when these change
 
+  // Embed FAQPage structured data on this page only, matching the visible accordion text.
+  useEffect(() => {
+    const previousTitle = document.title;
+    document.title = 'Local deals - FAQ';
+    const script = document.createElement('script');
+    script.type = 'application/ld+json';
+    script.text = JSON.stringify({
+      '@context': 'https://schema.org',
+      '@type': 'FAQPage',
+      mainEntity: [
+        {
+          '@type': 'Question',
+          name: 'Do I have to pay for the deal upfront?',
+          acceptedAnswer: { '@type': 'Answer', text: 'Most deals\'t require upfront payment. You typically show the pass at the business when you pay, and the discount is applied to your bill. However, some offers may require you to purchase a gift card or voucher first — always check the deal details.' },
+        },
+        {
+          '@type': 'Question',
+          name: 'How long are deals valid?',
+          acceptedAnswer: { '@type': 'Answer', text: 'Deal validity varies by business. Some are valid for a few days, others for several weeks or months. Always check the expiration date on the deal page before planning your visit.' },
+        },
+        {
+          '@type': 'Question',
+          name: 'Can I combine multiple deals on one visit?',
+          acceptedAnswer: { '@type': 'Answer', text: 'Generally, no. Most businesses only allow one deal per customer per visit. Some may allow stacking if the terms permit, but the safest approach is to use one deal per transaction.' },
+        },
+        {
+          '@type': 'Question',
+          name: 'What if a deal has already expired?',
+          acceptedAnswer: { '@type': 'Answer', text: 'Expired deals are removed from the site. If you come across a deal that appears active but the end date has passed, you can report it using the "Report a problem" link on the deal page, and the team will review it.' },
+        },
+      ],
+    });
+    document.head.appendChild(script);
+    return () => {
+      document.head.removeChild(script);
+      document.title = previousTitle;
+    };
+  }, []);
+
   const handleSearch = (e: React.FormEvent) => {
       e.preventDefault();
       setPage(1);
@@ -410,6 +449,65 @@ const OffersPage = () => {
             </div>
           </div>
         ))}
+      </section>
+
+      <section data-growth="growth-theme-3" className="mt-10 border-t pt-6">
+        <h2 className="text-xl font-bold text-gray-900 dark:text-white">Make the most of local deals</h2>
+        <p className="text-gray-600 dark:text-gray-300 text-sm mb-6">
+          Local deals are a great way to try new things in your neighborhood without breaking the bank. From coffee shop discounts to spa specials, the key is to act fast — most deals have a limited run or an expiration date. Always read the fine print: some offers are dine-in only, others require a minimum spend, and many are valid on weekdays only. To get the most value, save deals you're interested in and check them before you go. Look for deals that match your routine — a lunch special near your office or a weekend family deal — so you naturally discover savings on things you already do. And remember: the best deals come from businesses that want to introduce themselves, so don't hesitate to try somewhere new. Even a small discount can lead to a new favorite spot.
+        </p>
+
+        <Card>
+          <CardContent className="pt-6 space-y-4">
+            <Accordion type="single" collapsible className="w-full">
+              {[
+                {
+                  question: 'Do I have to pay for the deal upfront?',
+                  answer:
+                    'Most deals don\'t require upfront payment. You typically show the pass at the business when you pay, and the discount is applied to your bill. However, some offers may require you to purchase a gift card or voucher first — always check the deal details.',
+                },
+                {
+                  question: 'How long are deals valid?',
+                  answer:
+                    'Deal validity varies by business. Some are valid for a few days, others for several weeks or months. Always check the expiration date on the deal page before planning your visit.',
+                },
+                {
+                  question: 'Can I combine multiple deals on one visit?',
+                  answer:
+                    'Generally, no. Most businesses only allow one deal per customer per visit. Some may allow stacking if the terms permit, but the safest approach is to use one deal per transaction.',
+                },
+                {
+                  question: 'What if a deal has already expired?',
+                  answer:
+                    'Expired deals are removed from the site. If you come across a deal that appears active but the end date has passed, you can report it using the "Report a problem" link on the deal page, and the team will review it.',
+                },
+              ].map((item, index) => (
+                <AccordionItem key={item.question} value={`deal-faq-${index}`}>
+                  <AccordionTrigger className="text-left text-sm font-medium">
+                    {item.question}
+                  </AccordionTrigger>
+                  <AccordionContent className="text-gray-600 dark:text-gray-300 text-sm">
+                    {item.answer}
+                  </AccordionContent>
+                </AccordionItem>
+              ))}
+            </Accordion>
+          </CardContent>
+        </Card>
+
+        <div className="mt-6 text-sm text-gray-500 dark:text-gray-400">
+          <Link to="/how-it-works" className="underline hover:text-gray-700 dark:hover:text-gray-200">
+            How DealPass works
+          </Link>
+          <span className="mx-2">|</span>
+          <Link to="/offers?category=Food" className="underline hover:text-gray-700 dark:hover:text-gray-200">
+            Food deals
+          </Link>
+          <span className="mx-2">|</span>
+          <Link to="/offers?category=Spa" className="underline hover:text-gray-700 dark:hover:text-gray-200">
+            Spa & beauty deals
+          </Link>
+        </div>
       </section>
     </div>
   );
