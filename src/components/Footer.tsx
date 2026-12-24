@@ -2,9 +2,14 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Store, Heart, Users, BookOpen, Shield, Coffee } from 'lucide-react';
+import { readSisterApps } from '@/lib/sisterApps';
 
 const Footer = () => {
   const { t } = useTranslation();
+  // Same-topic sister apps, injected server-side from the daily funnel feed
+  // (see lib/sisterApps); falls back to the bundled links when the data block
+  // is absent, so the row is never empty.
+  const sisters = readSisterApps();
   return (
     <footer className="bg-gray-100 dark:bg-gray-900 border-t border-gray-200 dark:border-gray-800 pt-12 pb-24 md:pb-12 px-6">
       <div className="max-w-6xl mx-auto grid grid-cols-2 md:grid-cols-4 gap-8">
@@ -119,23 +124,22 @@ const Footer = () => {
         </div>
       </div>
 
-      {/* Related free apps - discreet courtesy cross-links to sister apps by the same publisher */}
+      {/* Related free apps - the daily same-topic sister list from the funnel
+          feed, served inside the HTML so it needs no client fetch. Exactly one
+          strip per page; never more than five links. */}
       <nav
         aria-label={t('footer.related_apps_label')}
         className="related-free-apps max-w-6xl mx-auto mt-12 pt-8 border-t border-gray-200 dark:border-gray-800 text-center text-xs text-gray-400 leading-relaxed"
       >
         <span className="text-gray-400 dark:text-gray-500">{t('footer.related_apps')}: </span>
-        <a href="https://classifind.online/" className="underline hover:text-primary">
-          ClassiFind — free classifieds in Australia
-        </a>
-        <span className="px-1 text-gray-300 dark:text-gray-600">·</span>
-        <a href="https://listnear.app/" className="underline hover:text-primary">
-          ListNear — free local classifieds
-        </a>
-        <span className="px-1 text-gray-300 dark:text-gray-600">·</span>
-        <a href="https://eatzap.app/" className="underline hover:text-primary">
-          EatZap — last-minute local food deals
-        </a>
+        {sisters.map((sister, index) => (
+          <React.Fragment key={sister.url}>
+            {index > 0 && <span className="px-1 text-gray-300 dark:text-gray-600">·</span>}
+            <a href={sister.url} className="underline hover:text-primary">
+              {sister.name} — {sister.desc}
+            </a>
+          </React.Fragment>
+        ))}
       </nav>
 
       <div className="max-w-6xl mx-auto mt-12 pt-8 border-t border-gray-200 dark:border-gray-800 text-center text-xs text-gray-400">

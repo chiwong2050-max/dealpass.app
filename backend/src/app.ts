@@ -9,6 +9,7 @@ import prisma from './prisma';
 import { renderNotFoundPage } from './public/render';
 import { stripIgnoredParams } from './public/url';
 import { CITY_LINKS, cityPath } from './public/cities';
+import { sisterDataBlock, startSisterFeedRefresh } from './public/sisters';
 import { clientIp } from './utils/clientIp';
 import authRoutes from './routes/auth';
 import offerRoutes from './routes/offers';
@@ -488,7 +489,13 @@ app.get('*', (req: Request, res: Response, next: NextFunction) => {
     return fs.readFile(indexHtmlPath, 'utf8', (err, html) => {
       if (err) return next(err);
       res.set('Cache-Control', 'no-cache');
-      res.type('html').send(html.replace(/__SITE_URL__/g, siteUrl));
+      // Feed the React footer the daily sister-apps list: a JSON data block
+      // (never an executable script, so the CSP is unaffected) alongside the
+      // shell. The function replacer keeps a "$" in feed text harmless.
+      const withSisters = html
+        .replace(/__SITE_URL__/g, siteUrl)
+        .replace(/<\/body>/i, (close) => `\n  ${sisterDataBlock()}\n  ${close}`);
+      res.type('html').send(withSisters);
     });
   }
   // Any unknown path is a real 404: a friendly page, noindex and no app shell.
@@ -521,6 +528,9 @@ app.use((err: Error, req: Request, res: Response, next: NextFunction) => {
 });
 
 const startServer = () => {
+  // Daily sister-apps list for the footer: fetch the funnel feed now, then
+  // refresh twice a day (the feed itself is rebuilt daily at 07:10 AEDT).
+  startSisterFeedRefresh();
   app.listen(config.port, config.host, () => {
     console.log(`Server running on http://${config.host}:${config.port}`);
     console.log(`Access health check at http://localhost:${config.port}/api/health`);

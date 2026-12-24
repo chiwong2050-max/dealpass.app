@@ -6,6 +6,7 @@
 // pass" button is a normal link that boots the SPA on demand.
 
 import { breadcrumbList, faqPage, serialiseJsonLd, type Crumb } from './structuredData';
+import { sisterApps, sisterDataBlock } from './sisters';
 
 const SITE_NAME = 'DealPass';
 
@@ -131,6 +132,7 @@ const DP_CSS = `
 .dp-share span{color:#64748b;font-size:14px}
 .dp-foot{color:#94a3b8;font-size:12px;text-align:center;padding:24px 16px}
 .dp-foot a{color:#94a3b8;text-decoration:underline;margin:0 3px}
+.dp-sisters{margin:8px 0 0}
 @media (prefers-color-scheme:dark){
 .dp-card{background:#1e293b;border-color:#334155}
 .dp-offer{border-color:#334155}
@@ -191,8 +193,20 @@ const jsonLdScripts = (meta: PageMeta): string[] => {
 
 // A discreet footer, shown on every server-rendered page (and inside the SPA
 // shell before React takes over) so crawlers and no-JS visitors always have a
-// route to the legal pages.
-const SITE_FOOTER = `<footer class="site dp-foot">${SITE_NAME} - local deals worldwide. <a href="/about">About</a> · <a href="/contact">Contact</a> · <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a></footer>`;
+// route to the legal pages - and to the daily sister-apps list from the
+// funnel feed (see sisters.ts). React replaces the whole #root subtree on
+// boot, so the footer - and its sister-apps row - is never shown twice.
+const sisterStrip = (): string => {
+  const sisters = sisterApps();
+  if (!sisters.length) return '';
+  const links = sisters
+    .map((s) => `<a href="${escapeHtml(s.url)}">${escapeHtml(s.name)} — ${escapeHtml(s.desc)}</a>`)
+    .join(' · ');
+  return `<p class="dp-sisters">Related free apps: ${links}</p>`;
+};
+
+const siteFooter = (): string =>
+  `<footer class="site dp-foot">${SITE_NAME} - local deals worldwide. <a href="/about">About</a> · <a href="/contact">Contact</a> · <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a>${sisterStrip()}</footer>`;
 
 const renderPage = (meta: PageMeta, body: string): string => {
   const image = meta.image
@@ -243,7 +257,7 @@ ${robots}
 <main id="main" class="wrap" tabindex="-1">
 ${body}
 </main>
-<footer class="site">${SITE_NAME} - local deals worldwide. <a href="/about">About</a> · <a href="/contact">Contact</a> · <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a></footer>
+${siteFooter()}
 </body>
 </html>`;
 };
@@ -780,9 +794,15 @@ const injectIntoShell = (shell: string, meta: PageMeta, body: string): string =>
 
   // Drop the real page into the app mount point, wrapped in the main landmark,
   // with a discreet footer so a crawler that does not run JavaScript still sees
-  // the legal links. React replaces the whole #root subtree on boot, so
-  // visitors never see it twice.
-  html = html.replace(/<div id="root"><\/div>/i, `<div id="root"><main id="main" tabindex="-1">${body}</main>${SITE_FOOTER}</div>`);
+  // the legal links (and the sister-apps row). React replaces the whole #root
+  // subtree on boot, so visitors never see it twice.
+  html = html.replace(/<div id="root"><\/div>/i, `<div id="root"><main id="main" tabindex="-1">${body}</main>${siteFooter()}</div>`);
+
+  // The React footer reads this JSON data block (never an executable script,
+  // so the CSP's script-src is unaffected) to render the same sister-apps row
+  // from the same daily list. The function replacer keeps a "$" inside feed
+  // text from ever being read as a replace pattern.
+  html = html.replace(/<\/body>/i, (close) => `\n  ${sisterDataBlock()}\n  ${close}`);
 
   return html;
 };
