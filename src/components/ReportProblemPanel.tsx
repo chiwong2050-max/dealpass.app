@@ -86,7 +86,7 @@ const ReportProblemPanel: React.FC<ReportProblemPanelProps> = ({ offerId }) => {
         type="button"
         variant="ghost"
         size="sm"
-        className="text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200"
+        className="min-h-[44px] px-3 text-gray-600 hover:text-gray-900 dark:text-gray-300 dark:hover:text-gray-100"
         onClick={() => handleOpenChange(true)}
       >
         <Flag className="mr-2 h-4 w-4" /> Report a problem
@@ -104,7 +104,7 @@ const ReportProblemPanel: React.FC<ReportProblemPanelProps> = ({ offerId }) => {
           {sent ? (
             <div className="py-4">
               <p className="text-green-700 dark:text-green-400 font-medium">{THANK_YOU}</p>
-              <Button className="mt-4 w-full" onClick={() => handleOpenChange(false)}>
+              <Button className="mt-4 min-h-[44px] w-full text-base" onClick={() => handleOpenChange(false)}>
                 Close
               </Button>
             </div>
@@ -116,7 +116,7 @@ const ReportProblemPanel: React.FC<ReportProblemPanelProps> = ({ offerId }) => {
                     key={option.value}
                     type="button"
                     onClick={() => setReason(option.value)}
-                    className={`w-full rounded-lg border px-4 py-3 text-left text-sm transition-colors ${
+                    className={`min-h-[44px] w-full rounded-lg border px-4 py-3 text-left text-base transition-colors ${
                       reason === option.value
                         ? 'border-primary bg-primary/5 font-medium'
                         : 'border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-800'
@@ -137,6 +137,7 @@ const ReportProblemPanel: React.FC<ReportProblemPanelProps> = ({ offerId }) => {
                   rows={3}
                   placeholder="Please don't include personal details."
                   onChange={(e) => setNote(e.target.value)}
+                  className="min-h-[88px] text-base"
                 />
                 <p className="text-xs text-gray-500 dark:text-gray-400">
                   Please don&rsquo;t include personal details. {note.length}/{MAX_NOTE}
@@ -159,7 +160,7 @@ const ReportProblemPanel: React.FC<ReportProblemPanelProps> = ({ offerId }) => {
 
               {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
 
-              <Button className="w-full" onClick={handleSubmit} disabled={sending}>
+              <Button className="min-h-[44px] w-full text-base" onClick={handleSubmit} disabled={sending}>
                 {sending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
                 Send
               </Button>

@@ -25,6 +25,7 @@ const CreateBusiness = () => {
   const [loading, setLoading] = useState(false);
   const [geoLoading, setGeoLoading] = useState(false);
   const [duplicateHint, setDuplicateHint] = useState<DuplicateHint | null>(null);
+  const [errors, setErrors] = useState<Record<string, string>>({});
   const [formData, setFormData] = useState({
     legalName: '',
     tradingName: '',
@@ -44,6 +45,12 @@ const CreateBusiness = () => {
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     const { name, value } = e.target;
     setFormData(prev => ({ ...prev, [name]: value }));
+    setErrors(prev => {
+      if (!prev[name]) return prev;
+      const next = { ...prev };
+      delete next[name];
+      return next;
+    });
   };
 
   // Fill the city from the visitor's device location (timezone-derived place name).
@@ -68,8 +75,35 @@ const CreateBusiness = () => {
     );
   };
 
+  const validate = () => {
+    const next: Record<string, string> = {};
+    if (!formData.tradingName.trim()) next.tradingName = 'Trading name is required.';
+    if (!formData.legalName.trim()) next.legalName = 'Legal name is required.';
+    if (!formData.address.trim()) next.address = 'Street address is required.';
+    if (!formData.city.trim()) next.city = 'City is required.';
+    if (!formData.country.trim()) next.country = 'Country is required.';
+    if (!formData.email.trim()) next.email = 'Business email is required.';
+    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email)) next.email = 'Enter a valid email address (like name@example.com).';
+    if (formData.website.trim() && !/^https?:\/\/\S+$/i.test(formData.website.trim())) next.website = 'Enter a valid URL starting with https://';
+    if (formData.logoUrl.trim() && !/^https?:\/\/\S+$/i.test(formData.logoUrl.trim())) next.logoUrl = 'Enter a valid URL starting with https://';
+    if (formData.coverImageUrl.trim() && !/^https?:\/\/\S+$/i.test(formData.coverImageUrl.trim())) next.coverImageUrl = 'Enter a valid URL starting with https://';
+    return next;
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    const nextErrors = validate();
+    if (Object.keys(nextErrors).length > 0) {
+      setErrors(nextErrors);
+      const firstKey = Object.keys(nextErrors)[0];
+      const el = document.getElementById(firstKey);
+      if (el) {
+        el.focus();
+        el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      }
+      toast.error('Please fix the highlighted fields.');
+      return;
+    }
     setLoading(true);
 
     // Concatenate opening hours into description for now as schema support is limited in MVP
@@ -120,7 +154,7 @@ const CreateBusiness = () => {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <form onSubmit={handleSubmit} className="space-y-6">
+          <form onSubmit={handleSubmit} className="space-y-6" data-growth="growth-theme-4" noValidate>
             
             {/* Basic Info */}
             <div className="space-y-4">
@@ -131,22 +165,26 @@ const CreateBusiness = () => {
                   <Input
                     id="tradingName"
                     name="tradingName"
+                    className="min-h-[44px] text-base"
                     placeholder="e.g. Joe's Coffee House"
                     value={formData.tradingName}
                     onChange={handleChange}
                     required
                   />
+                  {errors.tradingName && <p className="text-sm text-red-600 mt-1" role="alert">{errors.tradingName}</p>}
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="legalName">Legal Name <span className="text-red-500">*</span></Label>
                   <Input
                     id="legalName"
                     name="legalName"
+                    className="min-h-[44px] text-base"
                     placeholder="e.g. Joseph Enterprises LLC"
                     value={formData.legalName}
                     onChange={handleChange}
                     required
                   />
+                  {errors.legalName && <p className="text-sm text-red-600 mt-1" role="alert">{errors.legalName}</p>}
                 </div>
               </div>
               
@@ -155,6 +193,7 @@ const CreateBusiness = () => {
                 <Textarea
                   id="description"
                   name="description"
+                  className="text-base"
                   placeholder="Tell customers what makes you special..."
                   value={formData.description}
                   onChange={handleChange}
@@ -173,7 +212,7 @@ const CreateBusiness = () => {
                     value={formData.openingHours}
                     onChange={handleChange}
                     rows={3}
-                    className="font-mono text-sm"
+                    className="font-mono text-base"
                   />
               </div>
 
@@ -182,6 +221,7 @@ const CreateBusiness = () => {
                   <Input
                     id="categoryTags"
                     name="categoryTags"
+                    className="min-h-[44px] text-base"
                     placeholder="e.g. Food, Cafe, Breakfast, Local"
                     value={formData.categoryTags}
                     onChange={handleChange}
@@ -199,30 +239,39 @@ const CreateBusiness = () => {
                 <Input
                   id="address"
                   name="address"
+                  autoComplete="street-address"
+                  className="min-h-[44px] text-base"
                   placeholder="123 Main St"
                   value={formData.address}
                   onChange={handleChange}
                   required
                 />
+                  {errors.address && <p className="text-sm text-red-600 mt-1" role="alert">{errors.address}</p>}
               </div>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <Label htmlFor="city">City <span className="text-red-500">*</span></Label>
-                  <div className="flex gap-2">
-                    <Input
-                      id="city"
-                      name="city"
-                      placeholder="e.g. New York"
-                      value={formData.city}
-                      onChange={handleChange}
-                      required
-                    />
+                  <div className="flex gap-2 items-start">
+                    <div className="flex-1">
+                      <Input
+                        id="city"
+                        name="city"
+                        autoComplete="address-level2"
+                        className="min-h-[44px] text-base"
+                        placeholder="e.g. New York"
+                        value={formData.city}
+                        onChange={handleChange}
+                        required
+                      />
+                      {errors.city && <p className="text-sm text-red-600 mt-1" role="alert">{errors.city}</p>}
+                    </div>
                     <Button
                       type="button"
                       variant="outline"
                       onClick={handleUseLocation}
                       disabled={geoLoading}
                       title="Use my location"
+                      className="min-h-[44px] shrink-0"
                     >
                       {geoLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Navigation className="h-4 w-4" />}
                       <span className="ml-2 hidden sm:inline">Use my location</span>
@@ -235,10 +284,11 @@ const CreateBusiness = () => {
                     value={formData.country}
                     onValueChange={(value) => {
                       setFormData(prev => ({ ...prev, country: value }));
+                      setErrors(prev => { if (!prev.country) return prev; const next = { ...prev }; delete next.country; return next; });
                       toast.success(`Selected: ${REGIONS[value]?.name || value}`);
                     }}
                   >
-                    <SelectTrigger id="country">
+                    <SelectTrigger id="country" className="min-h-[44px] text-base">
                       <SelectValue placeholder="Select a country" />
                     </SelectTrigger>
                     <SelectContent>
@@ -249,6 +299,7 @@ const CreateBusiness = () => {
                       ))}
                     </SelectContent>
                   </Select>
+                  {errors.country && <p className="text-sm text-red-600 mt-1" role="alert">{errors.country}</p>}
                 </div>
               </div>
             </div>
@@ -267,13 +318,16 @@ const CreateBusiness = () => {
                         id="email"
                         name="email"
                         type="email"
-                        className="pl-9"
+                        autoComplete="email"
+                        inputMode="email"
+                        className="pl-9 min-h-[44px] text-base"
                         placeholder="contact@business.com"
                         value={formData.email}
                         onChange={handleChange}
                         required
                     />
                   </div>
+                  {errors.email && <p className="text-sm text-red-600 mt-1" role="alert">{errors.email}</p>}
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="phone">Phone Number</Label>
@@ -282,7 +336,10 @@ const CreateBusiness = () => {
                     <Input
                         id="phone"
                         name="phone"
-                        className="pl-9"
+                        type="tel"
+                        inputMode="tel"
+                        autoComplete="tel"
+                        className="pl-9 min-h-[44px] text-base"
                         placeholder="+1 (555) 000-0000"
                         value={formData.phone}
                         onChange={handleChange}
@@ -295,10 +352,15 @@ const CreateBusiness = () => {
                 <Input
                   id="website"
                   name="website"
+                  type="url"
+                  inputMode="url"
+                  autoComplete="url"
+                  className="min-h-[44px] text-base"
                   placeholder="https://example.com"
                   value={formData.website}
                   onChange={handleChange}
                 />
+                  {errors.website && <p className="text-sm text-red-600 mt-1" role="alert">{errors.website}</p>}
               </div>
             </div>
 
@@ -311,25 +373,36 @@ const CreateBusiness = () => {
                   <Input
                     id="logoUrl"
                     name="logoUrl"
+                    type="url"
+                    inputMode="url"
+                    className="min-h-[44px] text-base"
                     placeholder="https://..."
                     value={formData.logoUrl}
                     onChange={handleChange}
                   />
+                  {errors.logoUrl && <p className="text-sm text-red-600 mt-1" role="alert">{errors.logoUrl}</p>}
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="coverImageUrl">Cover Image URL</Label>
                   <Input
                     id="coverImageUrl"
                     name="coverImageUrl"
+                    type="url"
+                    inputMode="url"
+                    className="min-h-[44px] text-base"
                     placeholder="https://..."
                     value={formData.coverImageUrl}
                     onChange={handleChange}
                   />
+                  {errors.coverImageUrl && <p className="text-sm text-red-600 mt-1" role="alert">{errors.coverImageUrl}</p>}
                 </div>
               </div>
             </div>
 
-            <Button type="submit" className="w-full text-lg py-6" disabled={loading}>
+            <p className="text-sm text-gray-600 dark:text-gray-400">
+              Please check <a className="text-primary underline underline-offset-2" href="/listing-policy">what we can't list</a> before submitting.
+            </p>
+            <Button type="submit" className="w-full min-h-[48px] text-lg py-6" disabled={loading}>
               {loading ? (
                 <>
                   <Loader2 className="mr-2 h-5 w-5 animate-spin" />

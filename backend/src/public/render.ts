@@ -71,8 +71,9 @@ h2{font-size:16px;margin:18px 0 6px}
 .textcard{border:2px dashed #cbd5e1;border-radius:10px;padding:22px;text-align:center;font-weight:700;color:#475569}
 .price{font-size:22px;font-weight:800;color:#16a34a;margin:10px 0}
 .badge{display:inline-block;font-size:12px;font-weight:700;padding:3px 9px;border-radius:999px;background:#fee2e2;color:#b91c1c}
-.cta{display:inline-block;margin-top:14px;background:#2563eb;color:#fff;text-decoration:none;font-weight:700;padding:12px 20px;border-radius:10px}
+.cta{display:inline-block;margin-top:14px;background:#2563eb;color:#fff;text-decoration:none;font-weight:700;padding:12px 20px;border-radius:10px;min-height:44px;font-size:16px;line-height:1.2;cursor:pointer}
 .cta.alt{background:#fff;color:#2563eb;border:1px solid #2563eb}
+button.cta{border:0}
 .row{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid #f1f5f9}
 .row:last-child{border-bottom:0}
 .row img{width:56px;height:56px;object-fit:cover;border-radius:8px}
@@ -81,12 +82,28 @@ h2{font-size:16px;margin:18px 0 6px}
 ul.terms{padding-left:18px;margin:6px 0}
 footer.site{color:#94a3b8;font-size:12px;text-align:center;padding:24px 16px}
 footer.site a{color:#94a3b8;text-decoration:underline;margin:0 3px}
+.dp-field{margin:0 0 14px}
+.dp-field label{display:block;font-weight:600;font-size:14px;margin:0 0 6px;color:#0f172a}
+.dp-field .req{color:#dc2626}
+.dp-field input,.dp-field select,.dp-field textarea{width:100%;padding:10px 12px;border:1px solid #cbd5e1;border-radius:8px;font-size:16px;line-height:1.4;min-height:44px;font-family:inherit;color:#0f172a;background:#fff}
+.dp-field textarea{min-height:96px;resize:vertical}
+.dp-field input:focus,.dp-field select:focus,.dp-field textarea:focus,.cta:focus-visible,a:focus-visible,button:focus-visible{outline:2px solid #2563eb;outline-offset:2px}
+.dp-field.has-error input,.dp-field.has-error select,.dp-field.has-error textarea{border-color:#dc2626;background:#fef2f2}
+.dp-error{display:none;color:#b91c1c;font-size:13px;margin-top:6px}
+.dp-field.has-error .dp-error{display:block}
+.dp-policy-note{margin:14px 0 4px;font-size:14px;color:#334155}
+.dp-policy-note a{font-weight:600}
 @media (prefers-color-scheme:dark){
 body{background:#0f172a;color:#e2e8f0}
 header.site,.card{background:#1e293b;border-color:#334155}
 header.site .brand,.row .t{color:#e2e8f0}
 header.site nav a{color:#cbd5e1}
 .muted,.area{color:#94a3b8}
+.dp-field label{color:#e2e8f0}
+.dp-field input,.dp-field select,.dp-field textarea{background:#0f172a;color:#e2e8f0;border-color:#475569}
+.dp-field.has-error input,.dp-field.has-error select,.dp-field.has-error textarea{background:#450a0a;border-color:#f87171}
+.dp-error{color:#fca5a5}
+.dp-policy-note{color:#cbd5e1}
 }
 `;
 
@@ -450,7 +467,7 @@ export interface PostPageInput {
   meta: PageMeta;
 }
 
-const inputStyle = 'width:100%;padding:10px;border:1px solid #cbd5e1;border-radius:8px';
+const inputStyle = 'width:100%;padding:10px 12px;border:1px solid #cbd5e1;border-radius:8px;font-size:16px;min-height:44px;line-height:1.4';
 
 /**
  * The one-minute posting flow for a business owner. Three steps shown on a
@@ -493,28 +510,116 @@ export const renderPostPage = (input: PostPageInput): string => {
   </ul>
   <p class="muted">Before you submit, check <a href="/listing-policy/">what we can't list</a>.</p>
 </div>
-<form class="card" method="post" action="/post">
+<form class="card" id="post-deal-form" data-growth="growth-theme-4" method="post" action="/post">
   <h2>Step 1 - Your email</h2>
-  <p><input name="email" type="email" required value="${escapeHtml(input.email)}" placeholder="you@example.com" style="${inputStyle}" /></p>
+  <div class="dp-field">
+    <label for="post-email">Contact email <span class="req" aria-hidden="true">*</span></label>
+    <input id="post-email" name="email" type="email" required autocomplete="email" inputmode="email" value="${escapeHtml(input.email)}" placeholder="you@example.com" aria-describedby="post-email-error" />
+    <p class="dp-error" id="post-email-error" aria-live="polite"></p>
+  </div>
 
   <h2>Step 2 - Your business</h2>
-  <p><input name="businessName" required value="${escapeHtml(input.name)}" placeholder="Business name" style="${inputStyle}" /></p>
-  <p><input name="city" required value="${escapeHtml(input.city)}" placeholder="Suburb or city" style="${inputStyle}" /></p>
-  <p><input name="phone" value="${escapeHtml(input.phone)}" placeholder="Phone (optional)" style="${inputStyle}" /></p>
-  <p><input name="website" type="url" value="${escapeHtml(input.web)}" placeholder="Website (optional)" style="${inputStyle}" /></p>
-  <p><select name="country" style="${inputStyle}">${countryOptions}</select></p>
+  <div class="dp-field">
+    <label for="post-businessName">Business name <span class="req" aria-hidden="true">*</span></label>
+    <input id="post-businessName" name="businessName" type="text" required autocomplete="organization" value="${escapeHtml(input.name)}" placeholder="Business name" aria-describedby="post-businessName-error" />
+    <p class="dp-error" id="post-businessName-error" aria-live="polite"></p>
+  </div>
+  <div class="dp-field">
+    <label for="post-city">Suburb or city <span class="req" aria-hidden="true">*</span></label>
+    <input id="post-city" name="city" type="text" required autocomplete="address-level2" value="${escapeHtml(input.city)}" placeholder="Suburb or city" aria-describedby="post-city-error" />
+    <p class="dp-error" id="post-city-error" aria-live="polite"></p>
+  </div>
+  <div class="dp-field">
+    <label for="post-phone">Phone <span class="muted" style="font-weight:400">(optional)</span></label>
+    <input id="post-phone" name="phone" type="tel" autocomplete="tel" inputmode="tel" value="${escapeHtml(input.phone)}" placeholder="e.g. 0412 345 678" aria-describedby="post-phone-error" />
+    <p class="dp-error" id="post-phone-error" aria-live="polite"></p>
+  </div>
+  <div class="dp-field">
+    <label for="post-website">Website <span class="muted" style="font-weight:400">(optional)</span></label>
+    <input id="post-website" name="website" type="url" autocomplete="url" inputmode="url" value="${escapeHtml(input.web)}" placeholder="https://example.com" aria-describedby="post-website-error" />
+    <p class="dp-error" id="post-website-error" aria-live="polite"></p>
+  </div>
+  <div class="dp-field">
+    <label for="post-country">Country</label>
+    <select id="post-country" name="country" aria-describedby="post-country-error">${countryOptions}</select>
+    <p class="dp-error" id="post-country-error" aria-live="polite"></p>
+  </div>
 
   <h2>Step 3 - Your offer</h2>
-  <p><input name="title" required placeholder="Deal title (e.g. 2-for-1 burgers)" style="${inputStyle}" /></p>
-  <p><textarea name="whatYouGet" required rows="3" placeholder="What the customer gets" style="${inputStyle}"></textarea></p>
-  <p><input name="offerValue" placeholder="Price or % off (e.g. 50% off, $15)" style="${inputStyle}" /></p>
-  <p><label class="muted">End date<br /><input name="expiry" type="date" required style="${inputStyle}" /></label></p>
-  <p><input name="photoUrl" type="url" placeholder="Photo URL (optional)" style="${inputStyle}" /></p>
+  <div class="dp-field">
+    <label for="post-title">Deal title <span class="req" aria-hidden="true">*</span></label>
+    <input id="post-title" name="title" type="text" required placeholder="e.g. 2-for-1 burgers" aria-describedby="post-title-error" />
+    <p class="dp-error" id="post-title-error" aria-live="polite"></p>
+  </div>
+  <div class="dp-field">
+    <label for="post-whatYouGet">What the customer gets <span class="req" aria-hidden="true">*</span></label>
+    <textarea id="post-whatYouGet" name="whatYouGet" required rows="3" placeholder="Describe the offer and any conditions" aria-describedby="post-whatYouGet-error"></textarea>
+    <p class="dp-error" id="post-whatYouGet-error" aria-live="polite"></p>
+  </div>
+  <div class="dp-field">
+    <label for="post-offerValue">Price or % off <span class="muted" style="font-weight:400">(optional)</span></label>
+    <input id="post-offerValue" name="offerValue" type="text" placeholder="e.g. 50% off, $15" aria-describedby="post-offerValue-error" />
+    <p class="dp-error" id="post-offerValue-error" aria-live="polite"></p>
+  </div>
+  <div class="dp-field">
+    <label for="post-expiry">End date <span class="req" aria-hidden="true">*</span></label>
+    <input id="post-expiry" name="expiry" type="date" required aria-describedby="post-expiry-error" />
+    <p class="dp-error" id="post-expiry-error" aria-live="polite"></p>
+  </div>
+  <div class="dp-field">
+    <label for="post-photoUrl">Photo URL <span class="muted" style="font-weight:400">(optional)</span></label>
+    <input id="post-photoUrl" name="photoUrl" type="url" inputmode="url" placeholder="https://..." aria-describedby="post-photoUrl-error" />
+    <p class="dp-error" id="post-photoUrl-error" aria-live="polite"></p>
+  </div>
 
   <input type="hidden" name="source" value="${escapeHtml(input.source)}" />
   <input type="hidden" name="listing" value="${escapeHtml(input.listing)}" />
+  <p class="dp-policy-note">Please check <a href="/listing-policy/">what we can't list</a> before submitting.</p>
   <button class="cta" type="submit">Submit for review</button>
-</form>`;
+</form>
+<script>
+(function () {
+  var form = document.getElementById('post-deal-form');
+  if (!form) return;
+  form.setAttribute('novalidate', '');
+  function msg(field) {
+    var v = field.value.trim();
+    if (field.hasAttribute('required') && !v) return 'This field is required.';
+    if (!v) return '';
+    if (field.type === 'email' && field.validity.typeMismatch) return 'Please enter a valid email address (like name@example.com).';
+    if (field.type === 'url' && field.validity.typeMismatch) return 'Please enter a valid URL starting with https://';
+    return '';
+  }
+  function show(field) {
+    var err = document.getElementById(field.id + '-error');
+    var wrap = field.closest('.dp-field');
+    var m = msg(field);
+    if (err) err.textContent = m;
+    if (wrap) wrap.classList.toggle('has-error', !!m);
+    return !m;
+  }
+  form.addEventListener('submit', function (e) {
+    var fields = form.querySelectorAll('input, textarea, select');
+    var firstBad = null;
+    for (var i = 0; i < fields.length; i++) {
+      if (!show(fields[i]) && !firstBad) firstBad = fields[i];
+    }
+    if (firstBad) {
+      e.preventDefault();
+      firstBad.focus({ preventScroll: false });
+      firstBad.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    }
+  });
+  form.addEventListener('input', function (e) {
+    var t = e.target;
+    if (t && t.id && t.closest('.dp-field')) show(t);
+  });
+  form.addEventListener('change', function (e) {
+    var t = e.target;
+    if (t && t.id && t.closest('.dp-field')) show(t);
+  });
+})();
+</script>`;
 
   return renderPage(input.meta, body);
 };
