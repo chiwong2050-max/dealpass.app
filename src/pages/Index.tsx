@@ -139,7 +139,20 @@ const Index = () => {
               </div>
           </section>
 
-          {/* 5. BUSINESS PARTNER SECTION */}
+          {/* 5. FEATURE TILES - key live sections (Zone 2) -->
+               These replace the extra top-level nav links that were moved out of the header. -->
+               Per the 3-zone layout standard, each key section gets a visible tile
+               on the homepage using the app's existing card/tile styles. */}
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 max-w-4xl mx-auto">
+              <Link to="/for-businesses" className="group bg-green-50 dark:bg-green-900/20 p-4 rounded-xl flex flex-col items-center justify-center text-center hover:bg-green-100 transition-all border border-transparent hover:border-green-200">
+                  <div className="w-8 h-8 bg-green-500/20 rounded-flex flex items-center justify-center text-green-600 text-xl mb-2">🏪</div>
+                  <span className="font-bold text-green-900 dark:text-green-100">{t('homepage.for_businesses')}</span>
+              </Link>
+              <Link to="/post" className="group bg-blue-50 dark:bg-blue-900/20 p-4 rounded-xl flex flex-col items-center justify-center text-center hover:bg-blue-100 transition-all border border-transparent hover:border-blue-200">
+                  <div className="w-8 h-8 bg-blue-500/20 rounded-flex flex items-center justify-center text-blue-600 text-xl mb-2">+</div>
+                  <span className="font-bold text-blue-900 dark:text-blue-100">{t('homepage.post_deal')}</span>
+              </Link>
+          </div>
           <section className="bg-gray-900 dark:bg-black text-white rounded-3xl p-8 md:p-12 max-w-5xl mx-auto relative overflow-hidden">
               <div className="absolute top-0 right-0 w-64 h-64 bg-blue-500/20 rounded-full blur-3xl -mr-16 -mt-16 pointer-events-none"></div>
 
