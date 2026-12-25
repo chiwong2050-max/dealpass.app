@@ -8,7 +8,9 @@
     "for_business": "商家入驻",
     "offers": "优惠列表",
     "about": "关于我们",
-    "resources": "资源中心"
+    "resources": "资源中心",
+    "how_it_works": "如何使用",
+    "post_deal": "发布优惠"
   },
   "header": {
     "my_deals": "我的优惠",
@@ -25,6 +27,7 @@
     "about": "关于我们",
     "terms": "服务条款",
     "privacy": "隐私政策",
+    "listing_policy": "不能发布的内容",
     "contact": "联系我们",
     "partners": "合作伙伴",
     "register_business": "注册商家",

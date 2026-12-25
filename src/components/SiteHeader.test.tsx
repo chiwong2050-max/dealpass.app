@@ -35,6 +35,38 @@ describe('SiteHeader', () => {
     expect(screen.getByRole('link', { name: /sign up/i })).toHaveAttribute('href', '/signup');
   });
 
+  it('shows the primary nav links (Home logo + 4 top-level links) for a logged-out visitor', () => {
+    mockUseAuth.mockReturnValue({ isAuthenticated: false, user: null, logout: vi.fn() });
+
+    renderHeader();
+
+    // The brand is the Home link; the four primary links sit next to it.
+    // They appear in both the desktop nav and the mobile menu.
+    expect(screen.getAllByRole('link', { name: /browse deals/i })[0]).toHaveAttribute('href', '/offers');
+    expect(screen.getAllByRole('link', { name: /how it works/i })[0]).toHaveAttribute('href', '/how-it-works');
+    expect(screen.getAllByRole('link', { name: /for business/i })[0]).toHaveAttribute('href', '/for-businesses');
+    expect(screen.getAllByRole('link', { name: /post a deal/i })[0]).toHaveAttribute('href', '/post');
+  });
+
+  it('shows Browse deals to a signed-in user alongside their own links', () => {
+    mockUseAuth.mockReturnValue({
+      isAuthenticated: true,
+      user: {
+        id: 'u1',
+        email: 'jane@example.com',
+        name: 'Jane Doe',
+        role: 'USER',
+        userTier: 'FREE',
+        creditBalance: 42,
+      },
+      logout: vi.fn(),
+    });
+
+    renderHeader();
+
+    expect(screen.getAllByRole('link', { name: /browse deals/i })[0]).toHaveAttribute('href', '/offers');
+  });
+
   it('shows the signed-in state for a normal USER (name, credits and Log out)', () => {
     const logout = vi.fn();
     mockUseAuth.mockReturnValue({

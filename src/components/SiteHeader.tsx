@@ -42,6 +42,12 @@ const SiteHeader = () => {
         {isAuthenticated && (
           <nav className="hidden md:flex items-center gap-4 min-w-0">
             <Link
+              to="/offers"
+              className="text-base font-semibold text-gray-700 hover:text-blue-600 dark:text-gray-200 dark:hover:text-blue-400"
+            >
+              {t('nav.browse_deals')}
+            </Link>
+            <Link
               to="/my-coupons"
               className="text-base font-semibold text-gray-700 hover:text-blue-600 dark:text-gray-200 dark:hover:text-blue-400"
             >
@@ -83,9 +89,34 @@ const SiteHeader = () => {
           </nav>
         )}
 
-        {/* Logged out: clear Log in / Sign up links. */}
+        {/* Logged out: primary links plus clear Log in / Sign up actions. */}
         {!isAuthenticated && (
-          <nav className="hidden md:flex items-center gap-2">
+          <nav className="hidden md:flex items-center gap-4">
+            <Link
+              to="/offers"
+              className="text-base font-semibold text-gray-700 hover:text-blue-600 dark:text-gray-200 dark:hover:text-blue-400"
+            >
+              {t('nav.browse_deals')}
+            </Link>
+            <Link
+              to="/how-it-works"
+              className="text-base font-semibold text-gray-700 hover:text-blue-600 dark:text-gray-200 dark:hover:text-blue-400"
+            >
+              {t('nav.how_it_works')}
+            </Link>
+            <Link
+              to="/for-businesses"
+              className="text-base font-semibold text-gray-700 hover:text-blue-600 dark:text-gray-200 dark:hover:text-blue-400"
+            >
+              {t('nav.for_business')}
+            </Link>
+            {/* /post is a server-rendered page, so a plain anchor (as on the home page). */}
+            <a
+              href="/post"
+              className="text-base font-semibold text-gray-700 hover:text-blue-600 dark:text-gray-200 dark:hover:text-blue-400"
+            >
+              {t('nav.post_deal')}
+            </a>
             <Link to="/login">
               <Button variant="ghost" className="text-base font-semibold">
                 {t('header.login')}
@@ -124,6 +155,9 @@ const SiteHeader = () => {
                 </DropdownMenuLabel>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem asChild className="text-base font-semibold py-2.5 cursor-pointer">
+                  <Link to="/offers">{t('nav.browse_deals')}</Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild className="text-base font-semibold py-2.5 cursor-pointer">
                   <Link to="/my-coupons">{t('header.my_deals')}</Link>
                 </DropdownMenuItem>
                 <DropdownMenuItem asChild className="text-base font-semibold py-2.5 cursor-pointer">
@@ -151,6 +185,20 @@ const SiteHeader = () => {
               </>
             ) : (
               <>
+                <DropdownMenuItem asChild className="text-base font-semibold py-2.5 cursor-pointer">
+                  <Link to="/offers">{t('nav.browse_deals')}</Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild className="text-base font-semibold py-2.5 cursor-pointer">
+                  <Link to="/how-it-works">{t('nav.how_it_works')}</Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild className="text-base font-semibold py-2.5 cursor-pointer">
+                  <Link to="/for-businesses">{t('nav.for_business')}</Link>
+                </DropdownMenuItem>
+                {/* /post is a server-rendered page, so a plain anchor (as on the home page). */}
+                <DropdownMenuItem asChild className="text-base font-semibold py-2.5 cursor-pointer">
+                  <a href="/post">{t('nav.post_deal')}</a>
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
                 <DropdownMenuItem asChild className="text-base font-semibold py-2.5 cursor-pointer">
                   <Link to="/login">{t('header.login')}</Link>
                 </DropdownMenuItem>

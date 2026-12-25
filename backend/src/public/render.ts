@@ -57,8 +57,11 @@ a{color:#2563eb}
 .skip-link{position:absolute;left:-9999px;top:0;z-index:100;padding:10px 16px;border-radius:0 0 8px 0;background:#fff;color:#0f172a;font-weight:700;text-decoration:none}
 .skip-link:focus{left:0;outline:2px solid #2563eb;outline-offset:2px}
 .wrap{max-width:680px;margin:0 auto;padding:16px}
-header.site{padding:14px 16px;border-bottom:1px solid #e2e8f0;background:#fff}
-header.site a{font-weight:700;font-size:18px;text-decoration:none;color:#0f172a}
+header.site{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 16px;padding:14px 16px;border-bottom:1px solid #e2e8f0;background:#fff}
+header.site .brand{font-weight:700;font-size:18px;text-decoration:none;color:#0f172a}
+header.site nav{display:flex;flex-wrap:wrap;gap:2px 14px}
+header.site nav a{font-weight:600;font-size:14px;text-decoration:none;color:#334155}
+header.site nav a:hover{color:#2563eb;text-decoration:underline}
 .card{background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:18px;margin:16px 0}
 h1{font-size:24px;margin:0 0 6px}
 h2{font-size:16px;margin:18px 0 6px}
@@ -81,7 +84,8 @@ footer.site a{color:#94a3b8;text-decoration:underline;margin:0 3px}
 @media (prefers-color-scheme:dark){
 body{background:#0f172a;color:#e2e8f0}
 header.site,.card{background:#1e293b;border-color:#334155}
-header.site a,.row .t{color:#e2e8f0}
+header.site .brand,.row .t{color:#e2e8f0}
+header.site nav a{color:#cbd5e1}
 .muted,.area{color:#94a3b8}
 }
 `;
@@ -206,7 +210,7 @@ const sisterStrip = (): string => {
 };
 
 const siteFooter = (): string =>
-  `<footer class="site dp-foot">${SITE_NAME} - local deals worldwide. <a href="/about">About</a> · <a href="/contact">Contact</a> · <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a>${sisterStrip()}</footer>`;
+  `<footer class="site dp-foot">${SITE_NAME} - local deals worldwide. <a href="/about">About</a> · <a href="/contact">Contact</a> · <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a> · <a href="/listing-policy/">What we can't list</a>${sisterStrip()}</footer>`;
 
 const renderPage = (meta: PageMeta, body: string): string => {
   const image = meta.image
@@ -253,7 +257,7 @@ ${robots}
 </head>
 <body>
 <a class="skip-link" href="#main">Skip to content</a>
-<header class="site"><a href="/">${SITE_NAME}</a></header>
+<header class="site"><a class="brand" href="/">${SITE_NAME}</a><nav aria-label="Main"><a href="/offers">Browse deals</a><a href="/how-it-works">How it works</a><a href="/for-businesses">For businesses</a><a href="/post">Post a deal</a></nav></header>
 <main id="main" class="wrap" tabindex="-1">
 ${body}
 </main>

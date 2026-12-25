@@ -34,6 +34,12 @@ const Footer = () => {
                 </Link>
             </li>
             <li>
+                {/* Server-rendered policy page, so a plain anchor (as on the home page). */}
+                <a href="/listing-policy/" className="hover:text-primary">
+                    {t('footer.listing_policy')}
+                </a>
+            </li>
+            <li>
                 <Link to="/contact" className="hover:text-primary">
                     {t('footer.contact')}
                 </Link>

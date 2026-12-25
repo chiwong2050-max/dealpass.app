@@ -8,7 +8,9 @@
     "for_business": "For Business",
     "offers": "Offers",
     "about": "About",
-    "resources": "Resources"
+    "resources": "Resources",
+    "how_it_works": "How it works",
+    "post_deal": "Post a deal"
   },
   "header": {
     "my_deals": "My deals",
@@ -25,6 +27,7 @@
     "about": "About Us",
     "terms": "Terms of Service",
     "privacy": "Privacy Policy",
+    "listing_policy": "What we can't list",
     "contact": "Contact Us",
     "partners": "Partners",
     "register_business": "Register Business",
