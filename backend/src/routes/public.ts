@@ -1233,15 +1233,25 @@ router.get('/deals/:country/:city', async (req: Request, res: Response) => {
     const country = String(req.params.country || '').slice(0, 60);
     const city = String(req.params.city || '').slice(0, 80);
 
+    // Canonicalise case-variant paths to the preferred city URL.
+    const preferred = CITY_LINKS.find(
+      (c) => c.country.toLowerCase() === country.toLowerCase() && c.city.toLowerCase() === city.toLowerCase()
+    );
+    if (preferred && (preferred.country !== country || preferred.city !== city)) {
+      return res.redirect(301, cityPath(preferred.country, preferred.city));
+    }
+    const canonicalCountry = preferred?.country || country;
+    const canonicalCity = preferred?.city || city;
+
     const deals = await prisma.offer.findMany({
-      where: liveDealsWhere(country, city),
+      where: liveDealsWhere(canonicalCountry, canonicalCity),
       include: { business: { select: { tradingName: true } } },
       orderBy: { createdAt: 'desc' },
       take: 60,
     });
 
-    const postUrl = `/post?city=${encodeURIComponent(city)}&source=city-page`;
-    const cityUrl = `${siteUrl}/deals/${encodeURIComponent(country)}/${encodeURIComponent(city)}`;
+    const postUrl = `/post?city=${encodeURIComponent(canonicalCity)}&source=city-page`;
+    const cityUrl = `${siteUrl}${cityPath(canonicalCountry, canonicalCity)}`;
     const links = deals.map((d) => ({ name: d.title, url: `${siteUrl}${dealPath(d)}` }));
 
     // Link a few other city pages: the same country first, then the main list.
@@ -1257,8 +1267,8 @@ router.get('/deals/:country/:city', async (req: Request, res: Response) => {
       .map((c) => ({ name: c.city, url: cityPath(c.country, c.city) }));
 
     const html = renderCityPage({
-      country,
-      city,
+      country: canonicalCountry,
+      city: canonicalCity,
       deals: deals.map((d) => ({
         title: d.title,
         url: dealPath(d),
@@ -1267,20 +1277,20 @@ router.get('/deals/:country/:city', async (req: Request, res: Response) => {
       })),
       postUrl,
       meta: {
-        title: `Deals in ${city} - DealPass`,
-        description: `Live local deals in ${city}, ${country}. Updated daily.`,
+        title: `Deals in ${canonicalCity} - DealPass`,
+        description: `Live local deals in ${canonicalCity}, ${canonicalCountry}. Updated daily.`,
         canonical: cityUrl,
         image: OG_IMAGE,
-        noindex: pageNoindex(`/deals/${country}/${city}`),
+        noindex: pageNoindex(cityPath(canonicalCountry, canonicalCity)),
         breadcrumbs: [
           { name: 'Home', url: `${siteUrl}/` },
-          { name: `Deals in ${city}`, url: cityUrl },
+          { name: `Deals in ${canonicalCity}`, url: cityUrl },
         ],
         // The page is about a real place, and lists the live deals there.
         jsonLd: [
-          serialiseJsonLd(place({ name: `${city}, ${country}`, url: cityUrl, country })),
+          serialiseJsonLd(place({ name: `${canonicalCity}, ${canonicalCountry}`, url: cityUrl, country: canonicalCountry })),
           ...(links.length
-            ? [serialiseJsonLd(itemList(`Deals in ${city}`, links))]
+            ? [serialiseJsonLd(itemList(`Deals in ${canonicalCity}`, links))]
             : []),
         ],
       },

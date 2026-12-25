@@ -9,6 +9,7 @@ import prisma from './prisma';
 import { renderNotFoundPage } from './public/render';
 import { stripIgnoredParams } from './public/url';
 import { CITY_LINKS, cityPath } from './public/cities';
+import { pageNoindex } from './public/indexing';
 import { sisterDataBlock, startSisterFeedRefresh } from './public/sisters';
 import { clientIp } from './utils/clientIp';
 import authRoutes from './routes/auth';
@@ -285,14 +286,20 @@ const STATIC_PAGES: Array<{ path: string; lastmod: string }> = [
   { path: '/cards/', lastmod: '2026-12-19' },
 ];
 
+const indexableStaticPages = (): Array<{ path: string; lastmod: string }> =>
+  STATIC_PAGES.filter(({ path }) => !pageNoindex(path));
+
+const indexableCityLinks = (): typeof CITY_LINKS =>
+  CITY_LINKS.filter(({ country, city }) => !pageNoindex(cityPath(country, city)));
+
 const buildPagesSitemap = (): string => {
-  const pages = STATIC_PAGES.map(
+  const pages = indexableStaticPages().map(
     ({ path, lastmod }) =>
       `  <url><loc>${escapeXml(stripIgnoredParams(`${siteUrl}${path}`))}</loc><lastmod>${lastmod}</lastmod></url>`
   );
   // The main city deal pages live here too (as well as in sitemap-cities.xml)
   // so they stay discoverable even if the sitemap index is cached.
-  const cities = CITY_LINKS.map(
+  const cities = indexableCityLinks().map(
     ({ country, city }) =>
       `  <url><loc>${escapeXml(`${siteUrl}${cityPath(country, city)}`)}</loc><lastmod>2026-12-21</lastmod></url>`
   );
@@ -302,7 +309,7 @@ const buildPagesSitemap = (): string => {
 
 // /sitemap-cities.xml - the main city deal pages linked from /offers.
 const buildCitiesSitemap = (): string => {
-  const urls = CITY_LINKS.map(
+  const urls = indexableCityLinks().map(
     ({ country, city }) =>
       `  <url><loc>${escapeXml(`${siteUrl}${cityPath(country, city)}`)}</loc><lastmod>2026-12-21</lastmod></url>`
   ).join('\n');
@@ -327,31 +334,48 @@ const buildOffersSitemap = async (page: number): Promise<string> => {
 };
 
 const buildSitemapIndex = async (): Promise<string> => {
-  const pagesLastmod = STATIC_PAGES.reduce((max, p) => (p.lastmod > max ? p.lastmod : max), '');
-  const entries: string[] = [
-    `  <sitemap><loc>${escapeXml(`${siteUrl}/sitemap-pages.xml`)}</loc><lastmod>${pagesLastmod}</lastmod></sitemap>`,
-    `  <sitemap><loc>${escapeXml(`${siteUrl}/sitemap-cities.xml`)}</loc><lastmod>2026-12-21</lastmod></sitemap>`,
-    `  <sitemap><loc>${escapeXml(`${siteUrl}/cards/sitemap.xml`)}</loc><lastmod>2026-12-19</lastmod></sitemap>`,
-  ];
+  const staticPages = indexableStaticPages();
+  const cityLinks = indexableCityLinks();
+  const entries: string[] = [];
 
-  try {
-    const liveCount = await prisma.offer.count({ where: liveOfferWhere() });
-    if (liveCount > 0) {
-      const newest = await prisma.offer.findFirst({
-        where: liveOfferWhere(),
-        select: { updatedAt: true },
-        orderBy: { updatedAt: 'desc' },
-      });
-      const offersLastmod = newest ? `<lastmod>${newest.updatedAt.toISOString()}</lastmod>` : '';
-      const pages = Math.ceil(liveCount / OFFERS_PER_SITEMAP);
-      for (let i = 1; i <= pages; i++) {
-        entries.push(
-          `  <sitemap><loc>${escapeXml(`${siteUrl}/sitemap-offers-${i}.xml`)}</loc>${offersLastmod}</sitemap>`
-        );
+  if (staticPages.length > 0 || cityLinks.length > 0) {
+    const pagesLastmod = staticPages.reduce((max, p) => (p.lastmod > max ? p.lastmod : max), '');
+    const lastmod = pagesLastmod ? `<lastmod>${pagesLastmod}</lastmod>` : '';
+    entries.push(`  <sitemap><loc>${escapeXml(`${siteUrl}/sitemap-pages.xml`)}</loc>${lastmod}</sitemap>`);
+  }
+  if (cityLinks.length > 0) {
+    entries.push(
+      `  <sitemap><loc>${escapeXml(`${siteUrl}/sitemap-cities.xml`)}</loc><lastmod>2026-12-21</lastmod></sitemap>`
+    );
+  }
+  if (!pageNoindex('/cards/')) {
+    entries.push(
+      `  <sitemap><loc>${escapeXml(`${siteUrl}/cards/sitemap.xml`)}</loc><lastmod>2026-12-19</lastmod></sitemap>`
+    );
+  }
+
+  // Offer detail pages are indexable only when public page indexing allows them.
+  const offersIndexable = !pageNoindex('/offers/__sample__');
+  if (offersIndexable) {
+    try {
+      const liveCount = await prisma.offer.count({ where: liveOfferWhere() });
+      if (liveCount > 0) {
+        const newest = await prisma.offer.findFirst({
+          where: liveOfferWhere(),
+          select: { updatedAt: true },
+          orderBy: { updatedAt: 'desc' },
+        });
+        const offersLastmod = newest ? `<lastmod>${newest.updatedAt.toISOString()}</lastmod>` : '';
+        const pages = Math.ceil(liveCount / OFFERS_PER_SITEMAP);
+        for (let i = 1; i <= pages; i++) {
+          entries.push(
+            `  <sitemap><loc>${escapeXml(`${siteUrl}/sitemap-offers-${i}.xml`)}</loc>${offersLastmod}</sitemap>`
+          );
+        }
       }
+    } catch {
+      // A database hiccup must not break the sitemap; the content pages still serve.
     }
-  } catch {
-    // A database hiccup must not break the sitemap; the content pages still serve.
   }
 
   return `${XML_HEADER}\n<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${entries.join('\n')}\n</sitemapindex>\n`;
@@ -387,6 +411,11 @@ app.get('/sitemap-cities.xml', (req: Request, res: Response) => {
 app.get(/^\/sitemap-offers-(\d+)\.xml$/, async (req: Request, res: Response) => {
   const page = Number(req.params[0]);
   if (!Number.isInteger(page) || page < 1) return res.status(404).end();
+  if (pageNoindex('/offers/__sample__')) {
+    return res
+      .type('application/xml')
+      .send(`${XML_HEADER}\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n</urlset>\n`);
+  }
   const key = `offers-${page}`;
   const cached = cachedSitemap(key);
   if (cached) return res.type('application/xml').send(cached);

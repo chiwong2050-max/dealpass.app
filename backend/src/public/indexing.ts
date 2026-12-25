@@ -23,6 +23,16 @@ export const INDEXABLE_WHEN_ENABLED = new Set<string>([
   '/post',
 ]);
 
+/**
+ * Pages that are always indexable by design (their rendered meta is index,follow
+ * regardless of the indexing switches). Kept in sync with the page renderers.
+ */
+export const ALWAYS_INDEXABLE = new Set<string>([
+  '/faq',
+  '/partner-resources',
+  '/listing-policy',
+]);
+
 /** Normalise a pathname: drop any query string, keep a single leading slash. */
 export const normalisePath = (path: string): string => {
   const withoutQuery = String(path || '/').split('?')[0].split('#')[0];
@@ -33,6 +43,7 @@ export const normalisePath = (path: string): string => {
 /** Whether the given page may be indexed under the current configuration. */
 export const isIndexable = (path: string): boolean => {
   const normalised = normalisePath(path);
+  if (ALWAYS_INDEXABLE.has(normalised)) return true;
   if (INDEXABLE_WHEN_ENABLED.has(normalised)) return config.indexPublicPages;
   return config.publicPagesIndexing;
 };
